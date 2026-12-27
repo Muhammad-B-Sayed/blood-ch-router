@@ -1,0 +1,112 @@
+namespace graph_csr
+
+pub const INF_DIST: u32 = 4294967295u32
+
+@derive(Copy, Eq, Show)
+pub struct DirectedEdge {
+    pub from: u32
+    pub to: u32
+    pub weight: u32
+}
+
+pub struct CsrGraph {
+    pub node_count: u32
+    pub offsets: Vec<u32>
+    pub targets: Vec<u32>
+    pub weights: Vec<u32>
+}
+
+pub fn build_csr(node_count: u32, edges: [DirectedEdge]) -> CsrGraph {
+    let n = node_count.to_u64()
+    let counts = Vec.filled<u32>(n, 0u32)
+    for e in edges {
+        let u = e.from.to_u64()
+        let v = e.to.to_u64()
+        if u < n && v < n && u != v {
+            counts[u] = counts[u] + 1u32
+        }
+    }
+    let offsets = Vec.with_capacity<u32>(n + 1u64)
+    let acc: u32 = 0u32
+    for i in 0..n {
+        offsets.push(acc)
+        acc = acc + counts[i]
+    }
+    offsets.push(acc)
+
+    let total = acc.to_u64()
+    let targets = Vec.filled<u32>(total, 0u32)
+    let weights = Vec.filled<u32>(total, 0u32)
+    let cursor = Vec.with_capacity<u32>(n)
+    for i in 0..n {
+        cursor.push(offsets[i])
+    }
+    for e in edges {
+        let u = e.from.to_u64()
+        let v = e.to.to_u64()
+        if u < n && v < n && u != v {
+            let pos = cursor[u].to_u64()
+            targets[pos] = e.to
+            weights[pos] = e.weight
+            cursor[u] = cursor[u] + 1u32
+        }
+    }
+    CsrGraph {
+        node_count
+        offsets: move offsets
+        targets: move targets
+        weights: move weights
+    }
+}
+
+/// Simple O(V^2 + E) exact Dijkstra oracle for small graphs (replaced/paired with binary heap in M1).
+pub fn dijkstra_simple(g: CsrGraph, src: u32, dst: u32) -> u32 {
+    let n = g.node_count.to_u64()
+    if src.to_u64() >= n || dst.to_u64() >= n {
+        return INF_DIST
+    }
+    let dist = Vec.filled<u32>(n, INF_DIST)
+    let settled = Vec.filled<bool>(n, false)
+    dist[src.to_u64()] = 0u32
+
+    for _ in 0..n {
+        let best_u: u64 = n
+        let best_d: u32 = INF_DIST
+        for u in 0..n {
+            if !settled[u] && dist[u] < best_d {
+                best_d = dist[u]
+                best_u = u
+            }
+        }
+        if best_u == n || best_u == dst.to_u64() {
+            break
+        }
+        settled[best_u] = true
+        let start = g.offsets[best_u].to_u64()
+        let end = g.offsets[best_u + 1u64].to_u64()
+        for idx in start..end {
+            let v = g.targets[idx].to_u64()
+            let w = g.weights[idx]
+            if best_d < INF_DIST - w {
+                let cand = best_d + w
+                if cand < dist[v] {
+                    dist[v] = cand
+                }
+            }
+        }
+    }
+    dist[dst.to_u64()]
+}
+
+test "CSR build and exact directed shortest path" {
+    let edges = [
+        DirectedEdge { from: 0u32, to: 1u32, weight: 4u32 },
+        DirectedEdge { from: 0u32, to: 2u32, weight: 1u32 },
+        DirectedEdge { from: 2u32, to: 1u32, weight: 2u32 },
+        DirectedEdge { from: 1u32, to: 3u32, weight: 5u32 },
+        DirectedEdge { from: 2u32, to: 3u32, weight: 10u32 },
+    ]
+    let g = build_csr(4u32, edges)
+    assert dijkstra_simple(g, 0u32, 3u32) == 8u32
+    assert dijkstra_simple(g, 3u32, 0u32) == INF_DIST
+}

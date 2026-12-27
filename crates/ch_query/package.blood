@@ -1,0 +1,13 @@
+Package {
+    name: "ch_query"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "graph_csr", caps: [] }
+        Dep { name: "ch_prep", caps: [] }
+    ]
+    test_deps: [
+        Dep { name: "verify", source: .Blood }
+        Dep { name: "graph", source: .Blood }
+    ]
+}

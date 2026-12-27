@@ -1,0 +1,11 @@
+Package {
+    name: "cli"
+    version: "0.1.0"
+    entry: "cli.main"
+    caps: [.Stdio, .Fs, .Clock]
+    deps: [
+        Dep { name: "graph_csr", caps: [] }
+        Dep { name: "ch_prep", caps: [] }
+        Dep { name: "ch_query", caps: [] }
+    ]
+}

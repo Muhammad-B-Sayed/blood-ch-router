@@ -1,0 +1,17 @@
+namespace cli
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let edges = [
+        graph_csr.DirectedEdge { from: 0u32, to: 1u32, weight: 4u32 },
+        graph_csr.DirectedEdge { from: 0u32, to: 2u32, weight: 1u32 },
+        graph_csr.DirectedEdge { from: 2u32, to: 1u32, weight: 2u32 },
+        graph_csr.DirectedEdge { from: 1u32, to: 3u32, weight: 5u32 },
+    ]
+    let g = graph_csr.build_csr(4u32, edges)
+    let d = ch_query.query_distance_oracle(g, 0u32, 3u32)
+    if d == 8u32 {
+        std.sys.Stdio.write_out("blood-ch-router: day-0 baseline ok\n")?
+    } else {
+        std.sys.Stdio.write_out("blood-ch-router: baseline failed\n")?
+    }
+}

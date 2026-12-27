@@ -1,0 +1,22 @@
+# Pinned Upstream Versions — blood-ch-router
+# Do not bump automatically during implementation tasks.
+
+blood:
+  repository: anomalyco/blood
+  version: "0.0.25"
+  store_vintage: "#e480e909"
+  local_path: /home/bassam/Projects/_toolchains/blood-0.0.25/blood
+
+wasm_linker:
+  tool: wasm-ld
+  version: "LLD 23.1.5"
+
+references:
+  ch_paper: "Geisberger, Sanders, Schultes, Delling (2008), Contraction Hierarchies: Faster and Simpler Hierarchical Routing in Road Networks"
+  routingkit: "https://github.com/RoutingKit/RoutingKit"
+  osrm: "https://github.com/Project-OSRM/osrm-backend"
+
+environment:
+  host_cpu: "AMD Ryzen 9 8945HS (8C/16T, AVX-512)"
+  timezone: UTC
+  locale: C.UTF-8

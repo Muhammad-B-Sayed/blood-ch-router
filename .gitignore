@@ -1,0 +1,13 @@
+.blood/
+build/
+target/
+*.wasm
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+__pycache__/
+*.pyc

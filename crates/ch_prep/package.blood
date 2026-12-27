@@ -1,0 +1,8 @@
+Package {
+    name: "ch_prep"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "graph_csr", caps: [] }
+    ]
+}

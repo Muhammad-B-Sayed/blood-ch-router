@@ -1,0 +1,13 @@
+Package {
+    name: "wasm_kernel"
+    version: "0.1.0"
+    caps: []
+    ffi: Ffi {
+        symbols: ["ch_kernel_magic"]
+    }
+    deps: [
+        Dep { name: "graph_csr", caps: [] }
+        Dep { name: "ch_prep", caps: [] }
+        Dep { name: "ch_query", caps: [] }
+    ]
+}

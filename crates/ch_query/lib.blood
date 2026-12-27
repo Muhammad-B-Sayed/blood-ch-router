@@ -1,0 +1,16 @@
+namespace ch_query
+
+/// Placeholder wrapper delegating to exact Dijkstra until M2 CH query replaces it.
+pub fn query_distance_oracle(g: graph_csr.CsrGraph, src: u32, dst: u32) -> u32 {
+    graph_csr.dijkstra_simple(g, src, dst)
+}
+
+test "ch_query baseline matches exact CSR Dijkstra" {
+    let edges = [
+        graph_csr.DirectedEdge { from: 0u32, to: 1u32, weight: 7u32 },
+        graph_csr.DirectedEdge { from: 1u32, to: 2u32, weight: 3u32 },
+        graph_csr.DirectedEdge { from: 0u32, to: 2u32, weight: 20u32 },
+    ]
+    let g = graph_csr.build_csr(3u32, edges)
+    assert query_distance_oracle(g, 0u32, 2u32) == 10u32
+}

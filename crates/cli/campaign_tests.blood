@@ -384,6 +384,7 @@ test "M2 sampled grids, hubs and linked hub" (seed: u64) {
         }
     }
     let linked = check_sample(200, linked_hub(), seed, options)?
+    assert linked.searches >= 256
     assert linked.shortcuts >= 256
     assert linked.depth >= 2
     provide { std.sys.Host } { report("linked-200", options, linked)? }

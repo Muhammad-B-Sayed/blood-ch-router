@@ -1,6 +1,6 @@
 namespace cli
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, graph_csr.Error } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, graph_csr.Error, ch_prep.Error, ch_query.Error } {
     let edges = [
         graph_csr.DirectedEdge { from: 0u32, to: 1u32, weight: 4u32 },
         graph_csr.DirectedEdge { from: 0u32, to: 2u32, weight: 1u32 },
@@ -8,10 +8,24 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, graph_csr.Error }
         graph_csr.DirectedEdge { from: 1u32, to: 3u32, weight: 5u32 },
     ]
     let g = graph_csr.build_csr(4u32, edges)?
-    let path = graph_csr.dijkstra(g, 0u32, 3u32)?
-    if path.distance == 8 && path.nodes == [0u32, 2u32, 1u32, 3u32] {
-        std.sys.Stdio.write_out("blood-ch-router: heap route ok\n")?
-    } else {
+    // Force both interior vertices to contract first. The route must
+    // unpack two nested shortcuts, including a replaced direct edge.
+    let built = ch_prep.build(g, ch_prep.Options {}, [2u32, 1, 0, 3])?
+    let scratch = ch_query.Scratch.new(g.node_count())
+    let answer = ch_query.query(built.index.view_of(), mut scratch, 0, 3)?
+    let reference = graph_csr.dijkstra(g, 0, 3)?
+    if answer.distance != reference.distance || !scratch.nodes().eq(reference.nodes) ||
+        !scratch.edges().eq(reference.edges) || built.stats.shortcuts != 2 {
         fail graph_csr.Error.InvalidPath
     }
+    let text = std.bytes.Bytes.new()
+    text.push_str("blood-ch-router: ")
+    for node in scratch.nodes() {
+        text.push_u64(node.to_u64())
+        text.push_str(" ")
+    }
+    text.push_str("cost ")
+    text.push_u64(answer.distance)
+    text.push_str("\n")
+    std.sys.Stdio.write_out(text.view_of())?
 }

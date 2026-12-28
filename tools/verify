@@ -15,8 +15,14 @@ exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
   blood --frozen check
   blood --frozen lint
   blood --frozen test --engine native --release
-  blood --frozen test --engine native --release --tag m1-campaign --seed 20261227 crates/ch_query
+  blood --frozen test --engine native --release --tag m1-campaign --seed 20261227 crates/cli
+  echo "M1 public: 4166 unit graphs, 46 weighted masks, 2000 generated graphs, 6 larger samples"
   python3 tools/extra_cases.py
+  reports=$(mktemp -d "$PWD/build/coverage.XXXXXXXX")
+  ROUTER_CASE_DIR="$reports" blood --frozen test --engine native --release --tag m2-campaign --seed 20261227 crates/cli
+  python3 tools/coverage.py "$reports"
+  echo "Coverage reports: $reports"
+  python3 tools/extra_cases.py "M2 generated"
   blood --frozen build cli.main -o build/blood-ch-router
   build/blood-ch-router
   python3 tools/check_boundaries.py

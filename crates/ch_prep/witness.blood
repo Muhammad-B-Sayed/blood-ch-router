@@ -94,6 +94,21 @@ priv fn pop_label(mut s: Search) -> Label {
     root
 }
 
+// Reaching the hop limit at a dead end does not exercise a cutoff.
+// Would this relaxation create or improve a label without the hop bound?
+priv fn eligible(s: Search, node: u32, hops: u32, cost: u64) -> bool {
+    let mark = s.seen[node.to_u64()]
+    if mark.epoch != s.epoch { return true }
+    if mark.min_hops <= hops { return false }
+    let id = mark.head
+    while id != std.u64.MAX {
+        let label = s.labels[id]
+        if label.hops == hops { return cost < label.cost }
+        id = label.next
+    }
+    true
+}
+
 priv fn witness(g: Work, candidate: ch_format.Arc, options: Options, mut s: Search, mut stats: Stats) -> bool {
     stats.searches += 1
     s.labels.clear()
@@ -120,15 +135,18 @@ priv fn witness(g: Work, candidate: ch_format.Arc, options: Options, mut s: Sear
         s.seen[u].min_hops = label.hops
         if s.trace { s.settled.push(label.node) }
         if label.node == candidate.to { return true }
-        if label.hops == options.max_hops {
-            stats.hop_hits += 1
-            continue
-        }
         for id in g.outgoing[u] {
             let arc = g.arcs[id.to_u64()]
             if arc.to == candidate.mid || g.ranks[arc.to.to_u64()] != ch_format.NO_ID { continue }
             let cost = graph_csr.add_distance(label.cost, arc.weight)
             if cost > candidate.weight { continue }
+            if label.hops == options.max_hops {
+                if label.hops < std.u32.MAX && eligible(s, arc.to, label.hops + 1, cost) {
+                    stats.hop_hits += 1
+                    break
+                }
+                continue
+            }
             if !queue(mut s, arc.to, label.hops + 1, cost, options.max_pending) {
                 stats.storage_hits += 1
                 return false

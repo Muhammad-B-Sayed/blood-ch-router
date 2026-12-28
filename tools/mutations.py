@@ -64,6 +64,46 @@ CASES = {
         "mut fq, if gen > 1 { 1u64 } else { 0u64 }, gen, src,",
         "scratch recovery across",
     ),
+    "hop-is-witness": (
+        "ch_prep/witness.blood", "stats.hop_hits += 1\n                    break",
+        "stats.hop_hits += 1\n                    return true", "hop cutoff adds",
+    ),
+    "settlement-is-witness": (
+        "ch_prep/witness.blood", "stats.settlement_hits += 1\n            return false",
+        "stats.settlement_hits += 1\n            return true", "settlement cutoff adds",
+    ),
+    "storage-is-witness": (
+        "ch_prep/witness.blood", "stats.storage_hits += 1\n                return false",
+        "stats.storage_hits += 1\n                return true", "storage cutoff adds",
+    ),
+    "permit-pivot": (
+        "ch_prep/witness.blood", "arc.to == candidate.mid || ", "",
+        "pivot cannot witness",
+    ),
+    "permit-retired": (
+        "ch_prep/witness.blood", " || g.ranks[arc.to.to_u64()] != ch_format.NO_ID", "",
+        "retired diamond",
+    ),
+    "ignore-hops": (
+        "ch_prep/witness.blood", "s.seen[u].min_hops <= label.hops",
+        "s.seen[u].min_hops != std.u32.MAX", "a costlier arrival",
+    ),
+    "strict-bypass": (
+        "ch_prep/witness.blood", "if label.node == candidate.to {",
+        "if label.node == candidate.to && label.cost < candidate.weight {",
+        "equal witness at the last",
+    ),
+    "pending-witness": (
+        "ch_prep/lib.blood", "if witness(g, arc, options, mut s, mut stats) { continue }",
+        """let bypass = false
+            for p in batch {
+                if p.from == a.from && graph_csr.add_distance(p.weight, direct(g,p.to,b.to)) <= weight {
+                    bypass = true
+                }
+            }
+            if bypass || witness(g, arc, options, mut s, mut stats) { continue }""",
+        "pending shortcuts cannot",
+    ),
 }
 
 

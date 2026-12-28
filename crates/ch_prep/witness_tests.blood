@@ -31,7 +31,8 @@ test "equal witness at the last hop and settlement" {
     assert ok.stats == Stats { searches: 1 }
     assert ok.work.arcs.len() == 5
     let hop = first(5,raw,Options { max_hops: 1, max_settled: 4 })?
-    assert hop.stats == Stats { searches: 1, hop_hits: 2, shortcuts: 1 }
+    // Node 4 is a dead end. Only node 3 loses an eligible relaxation.
+    assert hop.stats == Stats { searches: 1, hop_hits: 1, shortcuts: 1 }
     assert hop.trace == [0u32,3,4]
     assert hop.work.arcs[5] == shortcut(0,2,3,1,0,3)
     let stop = first(5,raw,Options { max_hops: 2, max_settled: 3 })?
@@ -91,6 +92,12 @@ test "hop cutoff adds the bypassed pair" {
     assert chain.trace == [0u32,3,4,5,6,7,8,9,10]
     assert chain.stats == Stats { searches: 1, hop_hits: 1, shortcuts: 1 }
     assert chain.work.arcs[11] == shortcut(0,2,10,1,0,2)
+}
+
+test "dead ends and expensive arcs do not claim hop coverage" {
+    let raw = [edge(0,1,1),edge(1,2,2),edge(0,3,1),edge(3,0,1),edge(3,2,3)]
+    let r = first(4,raw,Options { max_hops: 1 })?
+    assert r.stats == Stats { searches: 1, shortcuts: 1 }
 }
 
 test "settlement cutoff adds the bypassed pair" {

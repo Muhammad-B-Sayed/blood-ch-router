@@ -13,7 +13,7 @@ def words(*values):
     return struct.pack("<" + "I" * len(values), *values)
 
 
-# Fields and section positions were derived by hand. The last fixture
+# Fields and section positions were derived by hand. The chain fixture
 # contracts 1 and 2 on 0->1->2->3. Each direction includes a shortcut.
 CASES = {
     "empty": (
@@ -28,6 +28,15 @@ CASES = {
         (2, 1, 1, 1, 0), 272, (192, 200, 208, 224, 240, 256, 256, 272),
         (words(0, 1), words(0, 1), words(0, 1, 1), words(0, 0, 0),
          struct.pack("<IIQ", 1, 0, 7), b"", words(0, 1, 7), b""),
+    ),
+    # Contract 1 before 0 and 2. Shortcut 3 replaces the costlier ID 1.
+    "replacement": (
+        (3, 3, 4, 2, 1), 376, (192, 208, 224, 240, 256, 288, 304, 344),
+        (words(1, 0, 2), words(1, 0, 2), words(0, 1, 2, 2), words(0, 1, 1, 1),
+         struct.pack("<IIQIIQ", 2, 2, 1, 2, 3, 2),
+         struct.pack("<IIQ", 1, 0, 1),
+         words(0, 1, 1, 0, 2, 5, 1, 2, 1),
+         struct.pack("<Q6I", 2, 0, 2, 1, 0, 2, 0)),
     ),
     "chain": (
         (4, 3, 5, 3, 2), 456, (192, 208, 224, 248, 272, 320, 352, 392),

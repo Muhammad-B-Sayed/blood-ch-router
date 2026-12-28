@@ -1,22 +1,17 @@
 # blood-ch-router
 
-A Contraction Hierarchies (CH) road-network routing engine written in pure Blood (`0.0.25`), combining a native preprocessor with a freestanding WebAssembly (`wasm32-unknown-unknown`) query kernel for sub-millisecond offline browser routing.
+Exact shortest paths on directed road graphs in Blood 0.0.25. The native CLI builds a graph and checks a route. The browser target is a freestanding WebAssembly module.
 
-## Current Status (Day-0 Baseline)
+## Milestone 1
 
-- **Implemented & verified today:**
-  - Workspace pinned to Blood `0.0.25` with `verify` and `graph` locked in `package.lock`.
-  - Pure (`caps: []`) directed weighted CSR graph + `u64`-distance exact Dijkstra oracle (`crates/graph_csr`), starter `ch_prep` / `ch_query` / `cli`, and a verified **2.8 KB** freestanding WebAssembly kernel (`crates/wasm_kernel` -> `build/ch_kernel.wasm`) with zero imports.
-- **Planned v0.1 Roadmap (not yet built):**
-  - CSR parallel-edge min-weight deduplication + binary-heap exact Dijkstra cross-checked against Blood `pkg/graph`.
-  - Full Contraction Hierarchies preprocessor (edge-difference ordering, bounded witness search, shortcut edge creation, packed read-only `CH01` binary serializer).
-  - Preallocated zero-allocation upward bidirectional CH query engine + stall-on-demand pruning + bounded iterative/recursive shortcut path unpacking.
-  - Real regional OpenStreetMap/DIMACS road-graph loader, interactive browser map demo, and reproducible benchmarks against `pkg/graph`, RoutingKit, and OSRM.
+- `graph_csr.build_csr` rejects invalid endpoints and zero weights, drops valid loops and keeps the lightest edge for each ordered pair. Forward and reverse rows refer to the same stable edge IDs. The default construction budget is 4 GiB minus one byte for array payloads. Use `build_with_budget` to choose a different limit.
+- `graph_csr.dijkstra` returns cost, node IDs and original edge IDs. `distances` returns a complete distance row. The scan-based `dijkstra_simple` remains an independent reference for small inputs. Maximum `u32` weights are legal. Only `u64.MAX` denotes unreachable.
+- The shared `ch_format` crate keeps the browser target independent of `ch_prep`. The kernel currently checks the format magic. The hierarchy builder, real query and WebAssembly route test belong to M2.
 
-## Quick Commands
+## Running checks
 
-```sh
-python3 /home/bassam/Projects/_coord/gate.py status
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router --profile blood -- sh -c 'blood check && blood test'
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router --profile blood -- sh -c 'blood build cli.main -o build/blood-ch-router && blood build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm'
-```
+Run `./tools/verify` from a normal shell on the shared host. It checks load, obtains the coordinator's Blood slot, then checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node. The wrapper already uses the coordinator. Do not wrap it a second time.
+
+The [plan](docs/PLAN.md) and [verification design](docs/VERIFICATION.md) distinguish the M1 and M2 checks from packed file loading, stalling, regional benchmarks and the map demo. Sub-millisecond routing is a target pending measurements.
+
+Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+gate="$(pwd)/../_coord/gate.py"
+python3 "$gate" status
+exec python3 "$gate" run --project blood-ch-router --profile blood -- python3 tools/mutations.py "$@"

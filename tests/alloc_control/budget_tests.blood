@@ -1,0 +1,17 @@
+namespace alloc_control
+
+@budget(max_heap_allocs: 0)
+priv fn write_one(mut buffer: Vec<u64>) -> u64 {
+    buffer.push(123u64)
+    buffer[0u64]
+}
+
+test "reserved capacity passes" {
+    let buffer = Vec.with_capacity<u64>(1u64)
+    assert write_one(mut buffer) == 123u64
+}
+
+test "empty capacity must trap" {
+    let buffer = Vec.new<u64>()
+    assert write_one(mut buffer) == 123u64
+}

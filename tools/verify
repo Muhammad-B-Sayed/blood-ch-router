@@ -1,0 +1,19 @@
+#!/bin/sh
+# Run from a normal shell. The coordinator owns admission for the entire run.
+set -eu
+cd "$(dirname "$0")/.."
+gate="$(pwd)/../_coord/gate.py"
+python3 "$gate" status
+exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+  mkdir -p build
+  export BLOOD_NO_VERDICT_CACHE=1
+  blood --frozen check
+  blood --frozen lint
+  blood --frozen test --engine native --release
+  blood --frozen build cli.main -o build/blood-ch-router
+  build/blood-ch-router
+  python3 tools/check_boundaries.py
+  blood --frozen build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+  node tools/check_kernel.mjs
+  tools/check_alloc_control
+'

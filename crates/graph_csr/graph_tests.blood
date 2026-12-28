@@ -93,3 +93,33 @@ test "each heap move preserves the inverse map and total order" {
         }
     }
 }
+
+test "an epoch switch abandons live heap entries and stale parents" {
+    let storage = Vec.filled<Label>(3, empty_label())
+    let nodes = Vec.filled<u32>(3, NO_ID)
+    let keys = storage.slice_mut(0, 3)
+    let q = nodes.slice_mut(0, 3)
+    let len = offer(mut keys, mut q, 0, 1, 2, 1, 41)
+    len = offer(mut keys, mut q, len, 1, 0, 3, 42)
+    assert take_min(mut keys, mut q, len) == 2
+    len = offer(mut keys, mut q, 0, 2, 2, 8, NO_ID)
+    len = offer(mut keys, mut q, len, 2, 0, 12, 43)
+    assert keys[2].parent == NO_ID
+    assert keys[0].parent == 43
+    assert take_min(mut keys, mut q, len) == 2
+    assert take_min(mut keys, mut q, len-1) == 0
+}
+
+test "CSR edge IDs agree in each orientation including empty rows" {
+    let g = build_csr(5, [
+        edge(3,1,7), edge(2,1,4), edge(0,1,5), edge(1,0,9),
+        edge(2,1,2), edge(2,1,2), edge(3,3,8), edge(4,1,6)
+    ])?
+    assert g.node_count() == 5
+    assert g.out_offsets == [0u32,1u32,2u32,3u32,4u32,5u32]
+    assert g.in_offsets == [0u32,1u32,5u32,5u32,5u32,5u32]
+    assert g.in_ids == [1u32,0u32,2u32,3u32,4u32]
+    assert g.original[2] == edge(2,1,2)
+    assert g.incoming(2).len() == 0
+    assert g.outgoing(4)[0] == 4
+}

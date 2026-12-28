@@ -2,6 +2,8 @@ namespace ch_format
 
 /// The file magic is the literal byte sequence 43 48 30 31.
 pub const CH_MAGIC: u32 = 1128804401u32
+pub const NO_ID: u32 = std.u32.MAX
+pub const INF_DIST: u64 = std.u64.MAX
 
 /// Directed hierarchy record in travel order. Original arcs use u32.MAX
 /// for mid, left and right. This is an in-memory record, not a wire layout.
@@ -17,6 +19,7 @@ pub struct Arc {
 }
 
 pub struct Index {
+    pub original_count: u32
     pub ranks: Vec<u32>
     pub arcs: Vec<Arc>
     pub forward_offsets: Vec<u32>
@@ -26,6 +29,7 @@ pub struct Index {
 }
 
 pub struct IndexView {
+    pub original_count: u32
     pub ranks: [u32]
     pub arcs: [Arc]
     pub forward_offsets: [u32]
@@ -36,6 +40,7 @@ pub struct IndexView {
 
 pub fn Index.view_of(index: Index) -> IndexView {
     IndexView {
+        original_count: index.original_count
         ranks: index.ranks.view_of()
         arcs: index.arcs.view_of()
         forward_offsets: index.forward_offsets.view_of()

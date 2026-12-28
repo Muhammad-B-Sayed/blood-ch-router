@@ -74,7 +74,7 @@ priv fn build_limited(node_count: u32, edges: [DirectedEdge], limit: u64, bytes:
     for e in edges {
         if e.from != e.to { sorted.push(e) }
     }
-    sorted.sort_by { a, b =>
+    sorted.sort_unstable_by { a, b =>
         if a.from != b.from { a.from.cmp(b.from) }
         else if a.to != b.to { a.to.cmp(b.to) }
         else { a.weight.cmp(b.weight) }

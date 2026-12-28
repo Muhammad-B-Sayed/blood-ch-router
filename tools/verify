@@ -2,6 +2,11 @@
 # Run from a normal shell. The coordinator owns admission for the entire run.
 set -eu
 cd "$(dirname "$0")/.."
+case "$*" in
+  "") export ROUTER_EVALUATE=0 ;;
+  --evaluate) export ROUTER_EVALUATE=1 ;;
+  *) echo "usage: tools/verify [--evaluate]" >&2; exit 2 ;;
+esac
 gate="$(pwd)/../_coord/gate.py"
 python3 "$gate" status
 exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '

@@ -28,7 +28,8 @@ priv fn place(mut labels: [Label], mut heap: [u32], i: u64, u: u32) {
     labels[u.to_u64()].position = i.to_u32()
 }
 
-/// Insert or decrease a key. The caller provides n slots and the live length.
+/// Insert or decrease a key. Both slices have n slots, node < n, epoch != 0.
+/// Start a new epoch with length zero and clear all stamps before reuse.
 /// Strict improvement preserves the first predecessor on an equal distance.
 pub fn offer(mut labels: [Label], mut heap: [u32], len: u64, epoch: u32, node: u32, cost: u64, parent: u32) -> u64 {
     let u = node.to_u64()
@@ -53,7 +54,8 @@ pub fn offer(mut labels: [Label], mut heap: [u32], len: u64, epoch: u32, node: u
     size
 }
 
-/// Remove the smallest key. Caller decreases its nonzero length by one.
+/// Remove the smallest key from a live heap with 0 < len <= n.
+/// Caller decreases its nonzero length by one.
 pub fn take_min(mut labels: [Label], mut heap: [u32], len: u64) -> u32 {
     let root = heap[0]
     let last = len - 1

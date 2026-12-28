@@ -97,7 +97,7 @@ priv fn shuffled_edges(raw: [graph_csr.DirectedEdge], seed: u64) -> Vec<graph_cs
 
 // Leave the final vertex as a sink. All earlier vertices form a single SCC.
 priv fn large_edges(n: u32, hub: bool) -> Vec<graph_csr.DirectedEdge> {
-    let width: u32 = if n == 200 { 20 } else if n == 500 { 25 } else { 50 }
+    let width: u32 = if n == 8 { 4 } else if n == 200 { 20 } else if n == 500 { 25 } else { 50 }
     let raw: Vec<graph_csr.DirectedEdge> = []
     for i in 1..n.to_u64() {
         let u = i.to_u32()

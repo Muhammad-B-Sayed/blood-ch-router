@@ -15,6 +15,22 @@ CASES = {
         "a == b && u > v",
         "decrease key, stable parent",
     ),
+    "replace-tied-parent": (
+        "graph_csr/heap.blood", "cost >= labels[u].distance",
+        "cost > labels[u].distance", "each heap move",
+    ),
+    "no-decrease-sift": (
+        "graph_csr/heap.blood", "while pos > 0 {",
+        "while pos > 0 && size != len {", "each heap move",
+    ),
+    "ignore-right-child": (
+        "graph_csr/heap.blood", "child + 1 < last &&",
+        "child + 1 > last &&", "each heap move",
+    ),
+    "heaviest-parallel": (
+        "graph_csr/lib.blood", "a.weight.cmp(b.weight)",
+        "b.weight.cmp(a.weight)", "CSR edge IDs agree",
+    ),
 }
 
 

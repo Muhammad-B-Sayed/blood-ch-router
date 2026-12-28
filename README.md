@@ -4,8 +4,8 @@ Exact shortest paths on directed road graphs in Blood 0.0.25. The native CLI bui
 
 ## Milestone 1
 
-- `graph_csr.build_csr` rejects invalid endpoints and zero weights, drops valid loops and keeps the lightest edge for each ordered pair. Forward and reverse rows refer to the same stable edge IDs. The default construction budget is 4 GiB minus one byte for array payloads. Use `build_with_budget` to choose a different limit.
-- `graph_csr.dijkstra` returns cost, node IDs and original edge IDs. `distances` returns a complete distance row. The scan-based `dijkstra_simple` remains an independent reference for small inputs. Maximum `u32` weights are legal. Only `u64.MAX` denotes unreachable.
+- `graph_csr.build_csr` rejects invalid endpoints and zero weights, drops valid loops and keeps the lightest edge for each ordered pair. Forward and reverse rows refer to the same stable edge IDs. The default budget for array payloads is 4 GiB minus one byte. It excludes allocator overhead and other process memory. Sorting happens in place. Use `build_with_budget` to choose a different limit.
+- `graph_csr.dijkstra` returns cost, node IDs and original edge IDs. `distances` returns a complete distance row. The scan-based `dijkstra_simple` checks the heap search on the same CSR. The package and raw-edge checks use the original inputs independently. Maximum `u32` weights are legal. Only `u64.MAX` denotes unreachable.
 - The shared `ch_format` crate keeps the browser target independent of `ch_prep`. The kernel currently checks the format magic. The hierarchy builder, real query and WebAssembly route test belong to M2.
 
 ## Running checks
@@ -16,4 +16,8 @@ The [plan](docs/PLAN.md) and [verification design](docs/VERIFICATION.md) disting
 
 Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.
 
-The full M1 campaign uses seed `20261227` to select 4,166 unit graphs, 46 weighted masks, 2,000 fixed generated graphs and six larger graphs. The verifier also freezes another 2,000 cases in development, integration and held-out groups of 1,200, 400 and 400. The seed ranges stay outside the checkout under `$XDG_STATE_HOME/blood-ch-router/split-v1`, defaulting to `~/.local/state/blood-ch-router/split-v1`. The log identifies each range by digest.
+The full M1 campaign uses seed `20261227` to select 4,166 unit graphs, 46 weighted masks, 2,000 fixed generated graphs and six larger graphs. The verifier also runs 1,200 development cases. Use `./tools/verify --evaluate` for milestone sign-off, which adds 400 integration and 400 held-out cases.
+
+The evaluator freezes each group on first use. Generator version `directed-v2` stores each group's seed range, private 128-bit salt and input digest under `$XDG_STATE_HOME/blood-ch-router`, defaulting to `~/.local/state/blood-ch-router`. Keep the files with the evaluator until the cases are retired. The log reports SHA-256 over the salt, generator version, little-endian group count and original serialized graph bytes. The earlier `split-v1` cases count as regression data because ordinary runs exposed them.
+
+`ch_format.validate` checks an in-memory hierarchy once before use. It verifies ranks, row coverage, child references, costs and replacements. A structurally valid hierarchy can still lack a necessary shortcut. Compare route results against the original graph before trusting a builder.

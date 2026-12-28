@@ -8,3 +8,6 @@ Record every subtle Blood 0.0.25, WASM ABI, or Contraction Hierarchies bug here 
 4. **`@budget` inhibits inlining & VM bugs (#2358, #9075):** Keep `@budget(max_heap_allocs: 0)` on private test wrappers and verify natively.
 5. **SoA caveats (#7898, #9094):** Avoid borrowed fields inside `@derive(std.SoA)` structs.
 6. **WASM builds need `wasm-ld` and explicit `--emit cdylib`:** Build the browser kernel with `blood build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm`.
+7. **Blood 0.0.25 native test output.** A seeded native run rejects `--show-output`. Export the original fixture bytes into a temporary directory via test-only Fs and Env, then digest the bytes before running that split. Hashing only the seed range misses changes to the generator.
+8. **Sort storage and ties.** Blood's stable `Vec.sort_by` uses heap index arrays above 256 records. The CSR comparator includes both endpoints and the cost, so equal entries are identical. In-place `sort_unstable_by` produces the same canonical IDs without the auxiliary allocation.
+9. **Allocation controls.** Run the intentionally allocating wrapper separately under both native dev and release settings. A passing dev control alone cannot check whether release optimization preserved the allocation budget.

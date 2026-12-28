@@ -1,0 +1,154 @@
+namespace ch_format
+
+priv fn original(u: u32, v: u32, w: u64) -> Arc {
+    Arc { from: u, to: v, weight: w, mid: std.u32.MAX, left: std.u32.MAX, right: std.u32.MAX }
+}
+
+priv fn sample() -> Index {
+    Index {
+        original_count: 3
+        ranks: [1u32, 0, 2]
+        arcs: [
+            original(0, 1, 5), original(0, 2, 10), original(1, 2, 2),
+            Arc { from: 0, to: 2, weight: 7, mid: 1, left: 0, right: 2 },
+        ]
+        forward_offsets: [0u32, 1, 2, 2]
+        forward_ids: [3u32, 2]
+        backward_offsets: [0u32, 0, 1, 1]
+        backward_ids: [0u32]
+    }
+}
+
+test "validated rows retain cheapest active records in travel direction" {
+    let index = sample()
+    validate(index.view_of())?
+    index.forward_ids[0] = 1
+    assert (try validate(index.view_of())) is .Err(.MissingArc)
+    index.forward_ids[0] = 3
+    index.forward_ids[1] = 0
+    assert (try validate(index.view_of())) is .Err(.Row)
+    index.forward_ids[1] = 2
+    index.backward_ids[0] = std.u32.MAX
+    assert (try validate(index.view_of())) is .Err(.Row)
+}
+
+test "reject bad row lengths, reversed boundaries and ranks" {
+    let index = sample()
+    index.ranks[1] = 1
+    assert (try validate(index.view_of())) is .Err(.Rank)
+    index.ranks[1] = 0
+    index.forward_offsets[0] = 1
+    assert (try validate(index.view_of())) is .Err(.Row)
+    index.forward_offsets = [0u32, 1, 0, 2]
+    assert (try validate(index.view_of())) is .Err(.Row)
+    index.forward_offsets = [0u32, 1, 3, 2]
+    assert (try validate(index.view_of())) is .Err(.Row)
+    index.forward_offsets = []
+    assert (try validate(index.view_of())) is .Err(.Size)
+}
+
+test "reject cyclic child IDs, broken joins and unsafe weights" {
+    let index = sample()
+    index.arcs[3].left = 3
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    index.arcs[3].left = 0
+    index.arcs[3].right = 1
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    index.arcs[3].right = 2
+    index.arcs[3].mid = 7
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    index.arcs[3].mid = 1
+    index.arcs[3].weight = 4
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    index.arcs[0].weight = 4294967296u64
+    assert (try validate(index.view_of())) is .Err(.Original)
+}
+
+test "empty graph, row completeness and strict replacement" {
+    let empty = Index {
+        original_count: 0
+        ranks: [], arcs: [], forward_offsets: [0u32], forward_ids: [],
+        backward_offsets: [0u32], backward_ids: []
+    }
+    validate(empty.view_of())?
+    let index = sample()
+    index.arcs[1].weight = 7
+    assert (try validate(index.view_of())) is .Err(.Replacement)
+    index.arcs[1].weight = 10
+    index.backward_ids = []
+    index.backward_offsets = [0u32,0,0,0]
+    assert (try validate(index.view_of())) is .Err(.MissingArc)
+}
+
+test "invalid originals and direction fail before a query" {
+    let index = sample()
+    for bad in [original(0,0,1),original(1,2,5),original(0,1,0),original(0,3,1)] {
+        index.arcs[0] = bad
+        assert (try validate(index.view_of())) is .Err(.Original)
+    }
+    index.arcs[0] = original(0,1,5)
+    index.arcs[0].left = 0
+    assert (try validate(index.view_of())) is .Err(.Original)
+    index.arcs[0] = original(0,1,5)
+    index.arcs.push(original(2,0,1))
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    let flipped = sample()
+    flipped.ranks = [0u32,1,2]
+    assert (try validate(flipped.view_of())) is .Err(.Shortcut)
+    flipped.ranks = [2u32,0,1]
+    assert (try validate(flipped.view_of())) is .Err(.Row)
+}
+
+priv fn join_arc(a: u32, b: u32, m: u32, w: u64, l: u32, r: u32) -> Arc {
+    Arc { from: a, to: b, mid: m, weight: w, left: l, right: r }
+}
+
+// This deliberately incomplete hierarchy has a coherent record for each
+// stored pair. Its expansion repeats node 0, so the query must still guard it.
+test "structural checks allow non-simple shortcut walks" {
+    let g = Index {
+        original_count: 6
+        ranks: [0u32,1,2,3,4]
+        arcs: [
+            original(0,1,1), original(0,2,1), original(0,4,1),
+            original(1,0,1), original(2,0,1), original(3,0,1),
+            join_arc(1,2,0,2,3,1), join_arc(1,4,0,2,3,2),
+            join_arc(2,1,0,2,4,0), join_arc(3,1,0,2,5,0),
+            join_arc(2,4,1,4,8,7), join_arc(3,2,1,4,9,6),
+            join_arc(3,4,2,8,11,10),
+        ]
+        forward_offsets: [0u32,3,5,6,7,7]
+        forward_ids: [0u32,1,2,6,7,10,12]
+        backward_offsets: [0u32,3,5,6,6,6]
+        backward_ids: [3u32,4,5,8,9,11]
+    }
+    validate(g.view_of())?
+    g.forward_ids[1] = 0
+    assert (try validate(g.view_of())) is .Err(.Row)
+}
+
+test "reject inconsistent original counts and out-of-range ranks" {
+    let index = sample()
+    index.original_count = 5
+    assert (try validate(index.view_of())) is .Err(.Size)
+    index.original_count = 4
+    assert (try validate(index.view_of())) is .Err(.Original)
+    index.original_count = 2
+    assert (try validate(index.view_of())) is .Err(.Shortcut)
+    index.original_count = 3
+    index.ranks[0] = 3
+    assert (try validate(index.view_of())) is .Err(.Rank)
+}
+
+test "each half of a shortcut must be earlier and join the parent" {
+    let index = sample()
+    for broken in [
+        join_arc(0,2,1,7,0,3), join_arc(0,2,1,7,NO_ID,2),
+        join_arc(0,2,1,7,1,2), join_arc(0,2,1,7,0,0),
+        join_arc(2,0,1,7,0,2), join_arc(0,2,1,8,0,2),
+        join_arc(0,2,1,INF_DIST,0,2), join_arc(0,0,1,7,0,2)
+    ] {
+        index.arcs[3] = broken
+        assert (try validate(index.view_of())) is .Err(.Shortcut)
+    }
+}

@@ -3,15 +3,17 @@
 set -eu
 cd "$(dirname "$0")/../tests/alloc_control"
 export BLOOD_NO_VERDICT_CACHE=1
-blood test --engine native -k 'reserved capacity passes'
-if result=$(blood test --engine native -k 'empty capacity must trap' 2>&1); then
-  echo 'Allocation control failed to detect vector growth.' >&2
-  exit 1
-fi
-case "$result" in
-  *"heap_budget_exceeded in alloc_control:alloc_control.write_one"*)
-    echo 'Allocation control detected the expected heap_budget_exceeded trap.' ;;
-  *)
-    printf '%s\n' "$result" >&2
-    exit 1 ;;
-esac
+for mode in --dev --release; do
+  blood test --engine native "$mode" -k 'reserved capacity passes'
+  if result=$(blood test --engine native "$mode" -k 'empty capacity must trap' 2>&1); then
+    echo "$mode allocation control failed to detect vector growth." >&2
+    exit 1
+  fi
+  case "$result" in
+    *"heap_budget_exceeded in alloc_control:alloc_control.write_one"*)
+      echo "$mode allocation control detected the expected heap_budget_exceeded trap." ;;
+    *)
+      printf '%s\n' "$result" >&2
+      exit 1 ;;
+  esac
+done

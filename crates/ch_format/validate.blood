@@ -1,0 +1,103 @@
+namespace ch_format
+
+@derive(Copy, Eq, Show)
+pub enum Error { Size, Rank, Original, Shortcut, Row, MissingArc, Replacement }
+
+/// Validate once while loading or freezing the in-memory index. Validation
+/// allocates temporary rank marks and replacement IDs. The subsequent query
+/// borrows the same immutable data. This does not prove shortest paths:
+/// structurally consistent indexes can still omit a necessary shortcut.
+pub fn validate(index: IndexView) fails { Error } {
+    let n = index.ranks.len()
+    let count = index.arcs.len()
+    let limit = NO_ID.to_u64()
+    if n >= limit || count >= limit || index.original_count.to_u64() > count ||
+        index.forward_offsets.len() != n + 1 || index.backward_offsets.len() != n + 1 ||
+        index.forward_ids.len() > count || index.backward_ids.len() > count { fail .Size }
+    let seen = Vec.filled<bool>(n, false)
+    for rank in index.ranks {
+        let k = rank.to_u64()
+        if k >= n || seen[k] { fail .Rank }
+        seen[k] = true
+    }
+    for id in 0..count {
+        let e = index.arcs[id]
+        let invalid = e.from.to_u64() >= n || e.to.to_u64() >= n || e.from == e.to ||
+            e.weight == 0 || e.weight == INF_DIST
+        if id < index.original_count.to_u64() {
+            if invalid || e.mid != NO_ID || e.left != NO_ID || e.right != NO_ID || e.weight > limit {
+                fail .Original
+            }
+            if id > 0 {
+                let prev = index.arcs[id-1]
+                if prev.from > e.from || (prev.from == e.from && prev.to >= e.to) { fail .Original }
+            }
+        } else {
+            if invalid || e.mid.to_u64() >= n || e.left.to_u64() >= id || e.right.to_u64() >= id {
+                fail .Shortcut
+            }
+            let mid = index.ranks[e.mid.to_u64()]
+            let left = index.arcs[e.left.to_u64()]
+            let right = index.arcs[e.right.to_u64()]
+            if mid >= index.ranks[e.from.to_u64()] || mid >= index.ranks[e.to.to_u64()] ||
+                left.from != e.from || left.to != e.mid || right.from != e.mid || right.to != e.to ||
+                left.weight >= e.weight || e.weight - left.weight != right.weight { fail .Shortcut }
+        }
+    }
+    check_rows(index, index.forward_offsets, index.forward_ids, false)?
+    check_rows(index, index.backward_offsets, index.backward_ids, true)?
+    // Each stored pair must still have a representative, even when an
+    // earlier record has been superseded. Rows contain only the cheapest arc.
+    let previous = Vec.filled<u32>(count, std.u32.MAX)
+    for i in 0..count {
+        let e = index.arcs[i]
+        let active = if index.ranks[e.from.to_u64()] < index.ranks[e.to.to_u64()] {
+            find_pair(index, index.forward_offsets, index.forward_ids, i, false)?
+        } else {
+            find_pair(index, index.backward_offsets, index.backward_ids, i, true)?
+        }
+        if active < i { fail .MissingArc }
+        let old = previous[active]
+        if old != std.u32.MAX && e.weight >= index.arcs[old.to_u64()].weight {
+            fail .Replacement
+        }
+        previous[active] = i.to_u32()
+    }
+}
+
+priv fn check_rows(index: IndexView, offsets: [u32], ids: [u32], reverse: bool) fails { Error } {
+    if offsets[0] != 0 || offsets[index.ranks.len()].to_u64() != ids.len() { fail .Row }
+    for u in 0..index.ranks.len() {
+        let start = offsets[u].to_u64()
+        let end = offsets[u+1].to_u64()
+        if end < start || end > ids.len() { fail .Row }
+        let last: u64 = 0
+        for pos in start..end {
+            let id = ids[pos].to_u64()
+            if id >= index.arcs.len() { fail .Row }
+            let e = index.arcs[id]
+            let owner = if reverse { e.to } else { e.from }
+            let v = (if reverse { e.from } else { e.to }).to_u64()
+            if owner.to_u64() != u || index.ranks[u] >= index.ranks[v] ||
+                (pos > start && last >= v) { fail .Row }
+            last = v
+        }
+    }
+}
+
+priv fn find_pair(index: IndexView, offsets: [u32], ids: [u32], id: u64, reverse: bool) -> u64 fails { Error } {
+    let e = index.arcs[id]
+    let u = (if reverse { e.to } else { e.from }).to_u64()
+    let v = if reverse { e.from } else { e.to }
+    let low = offsets[u].to_u64()
+    let high = offsets[u+1].to_u64()
+    while low < high {
+        let mid = low + (high-low)/2
+        let other = ids[mid].to_u64()
+        let arc = index.arcs[other]
+        let target = if reverse { arc.from } else { arc.to }
+        if target == v { return other }
+        if target < v { low = mid+1 } else { high = mid }
+    }
+    fail .MissingArc
+}

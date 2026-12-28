@@ -165,10 +165,17 @@ test "M1 generated all pairs, shuffles and node relabeling" (seed: u64) {
         0xdc, 0x6f, 0xba, 0x8f, 0x3a, 0xf3, 0xf6, 0x6e,
     ]
     let pairs: u64 = 0
+    let decreases: u64 = 0
     for i in 0..2000u64 {
         pairs += generated_case(i)?
+        let n = (2 + i % 11).to_u32()
+        let g = graph_csr.build_csr(n, generated_edges(n, i))?
+        let count: u64 = 0
+        let _ = graph_csr.measured_distances(g, 0, mut count)?
+        decreases += count
     }
     assert pairs == 117853
+    assert decreases > 0
 }
 
 @tag("m1-campaign")
@@ -208,4 +215,46 @@ test "M1 larger grids and hubs" (seed: u64) {
             assert reachable == 31 * 31
         }
     }
+}
+
+// Frozen independently of the public campaign. The evaluator keeps the seed
+// ranges outside the repository and checks the digest of the actual raw bytes.
+@timeout(ms: 180000)
+@tag("native-only")
+test "M1 split digest" (seed: u64) {
+    if seed < 1000000000 || seed >= 4000000000 {
+        assert generated_edges(2, seed)[0].from == 1
+        return
+    }
+    let count: u64 = if seed < 2000000000 { 1200 } else { 400 }
+    let input = std.bytes.Bytes.new()
+    for i in seed..(seed+count) {
+        let n = (2 + i % 11).to_u32()
+        let raw = generated_edges(n, i)
+        input.push_u32_le(n)
+        input.push_u32_le(raw.len().to_u32())
+        for e in raw {
+            input.push_u32_le(e.from)
+            input.push_u32_le(e.to)
+            input.push_u32_le(e.weight)
+        }
+    }
+    assert input.len() >= 20 * count
+    provide { std.sys.Host } {
+        let .Some(dir) = std.sys.Env.var("ROUTER_CASE_DIR") else { return }
+        std.sys.Fs.write(std.path.join(dir, "cases.bin"), std.bytes.Bytes.into_vec(move input))?
+    }
+}
+
+test "in-place sort matches raw minima at the exact budget above 256 records" {
+    let raw: Vec<graph_csr.DirectedEdge> = []
+    for i in 0..300u64 {
+        raw.push(arc((i%17).to_u32(), ((i*7+1)%17).to_u32(), (301-i).to_u32()))
+    }
+    let shuffled = shuffled_edges(raw, 183)
+    let budget = 12 * 18 + 32 * shuffled.len()
+    let table = raw_table(17, shuffled)
+    assert (try graph_csr.build_with_budget(17, shuffled, budget-1)) is .Err(.Capacity)
+    let g = graph_csr.build_with_budget(17, shuffled, budget)?
+    check_rows(g,17,table)
 }

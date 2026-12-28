@@ -94,8 +94,8 @@ priv fn pop_label(mut s: Search) -> Label {
     root
 }
 
-// Reaching the hop limit at a dead end does not exercise a cutoff.
-// Would this relaxation create or improve a label without the hop bound?
+// A blocked arrival is useful only if no settled or pending arrival
+// already reaches this node with at most that cost and that many hops.
 priv fn eligible(s: Search, node: u32, hops: u32, cost: u64) -> bool {
     let mark = s.seen[node.to_u64()]
     if mark.epoch != s.epoch { return true }
@@ -103,7 +103,7 @@ priv fn eligible(s: Search, node: u32, hops: u32, cost: u64) -> bool {
     let id = mark.head
     while id != std.u64.MAX {
         let label = s.labels[id]
-        if label.hops == hops { return cost < label.cost }
+        if label.hops <= hops && label.cost <= cost { return false }
         id = label.next
     }
     true

@@ -94,6 +94,27 @@ test "hop cutoff adds the bypassed pair" {
     assert chain.work.arcs[11] == shortcut(0,2,10,1,0,2)
 }
 
+test "pending cheaper or equal labels do not claim hop coverage" {
+    // At node 3, another hop would reach 4 for cost 3. A one-hop
+    // arrival at 4 is still pending, at a lower, equal or higher cost.
+    let options = Options { max_hops: 1, max_settled: 256 }
+    for cost in [2u32,3u32,4u32] {
+        let raw = [edge(0,1,1),edge(1,2,5),edge(0,3,1),edge(0,4,cost),edge(3,4,2)]
+        let r = first(5,raw,options)?
+        let hits = if cost > 3 { 1u64 } else { 0u64 }
+        assert r.trace == [0u32,3,4]
+        assert r.stats == Stats { searches: 1, shortcuts: 1, hop_hits: hits }
+    }
+    // Ignore the first blocked arc to 4, then count one event for
+    // node 3 even though both 5 and 6 are useful extensions.
+    let raw: Vec<graph_csr.DirectedEdge> = [edge(0,1,1),edge(1,2,5),edge(0,3,1),edge(0,4,2),edge(3,4,2)]
+    for v in [5u32,6u32] {
+        raw.push(edge(3,v,1))
+        let r = first(v+1,raw,options)?
+        assert r.stats == Stats { searches: 1, shortcuts: 1, hop_hits: 1 }
+    }
+}
+
 test "dead ends and expensive arcs do not claim hop coverage" {
     let raw = [edge(0,1,1),edge(1,2,2),edge(0,3,1),edge(3,0,1),edge(3,2,3)]
     let r = first(4,raw,Options { max_hops: 1 })?

@@ -12,6 +12,8 @@ pub struct Options {
 @derive(Copy, Eq, Show)
 pub struct Stats {
     pub searches: u64 = 0
+    // Count each settled label where depth blocked a non-dominated
+    // extension once. A search can have several hits and still succeed.
     pub hop_hits: u64 = 0
     pub settlement_hits: u64 = 0
     pub storage_hits: u64 = 0

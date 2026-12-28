@@ -20,6 +20,8 @@ def call(fn, *args):
 
 def replay(case):
     buf = c.create_string_buffer(bytes.fromhex(case["bytes"]))
+    if c.addressof(buf) % 8:
+        raise RuntimeError("native replay requires an eight-byte aligned arena")
     slices = case["ranges"]
 
     def address(name):

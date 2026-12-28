@@ -54,8 +54,12 @@ priv fn status(error: ch_query.Error) -> u32 {
     }
 }
 
-/// Use the validated index and disjoint, initially zeroed scratch. Header
-/// words are distance, meeting node, node count and edge count. Only OK
+/// Require ch_validate to return OK once and keep the index bytes immutable.
+/// Fix all disjoint scratch addresses and lengths at allocation, even for
+/// smaller indexes. Zero the stamps and epoch together before first use.
+/// Never reset the epoch alone. Run one query per scratch at a time.
+/// Discard the WebAssembly instance after a trap.
+/// Header words are distance, meeting node, node count and edge count. Only OK
 /// publishes a path. Zero is reserved for a trap at the native boundary.
 @export("ch_route")
 pub fn ch_route(

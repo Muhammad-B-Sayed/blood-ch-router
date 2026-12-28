@@ -132,6 +132,21 @@ priv fn check_small(fixture: Small, index: ch_format.Index, record: bool, mut c:
     output
 }
 
+test "depth alone changes the shortcut while all distances stay exact" {
+    let fixture = small(5, [arc(0,1,1), arc(1,2,2), arc(0,3,1), arc(3,4,1), arc(4,2,1)])?
+    assert fixture.costs[2] == 3
+    for hops in [2u32,8u32] {
+        let c = Coverage {}
+        let options = ch_prep.Options { max_hops: hops, max_settled: 256, check_survivors: true }
+        let index = checked_build(fixture.g, fixture.table, options, [1u32,0,2,3,4], mut c)?
+        let expected = if hops == 2 { 1u64 } else { 0u64 }
+        assert c.searches == 1 && c.settlement_hits == 0 && c.storage_hits == 0
+        assert c.hop_hits == expected && c.shortcuts == expected
+        let _ = check_small(fixture, index, false, mut c)?
+        assert c.pairs == 25
+    }
+}
+
 // Insert each new ID in every position. n=0 has one empty permutation.
 priv fn permutations(n: u32) -> Vec<Vec<u32>> {
     let orders: Vec<Vec<u32>> = [[]]

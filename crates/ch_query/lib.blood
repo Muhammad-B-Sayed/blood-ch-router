@@ -95,8 +95,11 @@ pub fn query_with(index: ch_format.IndexView, mut s: Scratch, src: u32, dst: u32
     answer
 }
 
-/// Borrow a validated immutable index and disjoint work buffers. Zero all
-/// stamps and epoch before first use. Reuse the same buffers together.
+/// Validate the index once and keep it immutable. Borrow disjoint work
+/// buffers for one query at a time. Zero all stamps and epoch together
+/// before first use. Never reset the epoch alone. Keep scratch addresses
+/// and lengths fixed. Shortening a stamped slice on wrap would leave old
+/// stamps live when its full length returns.
 /// On failure discard the output, even if a prefix was written.
 pub fn run(index: ch_format.IndexView, src: u32, dst: u32,
     mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],

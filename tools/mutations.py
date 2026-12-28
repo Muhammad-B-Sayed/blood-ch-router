@@ -41,6 +41,10 @@ CASES = {
         "ch_query/search.blood", "db <= best.distance", "db < best.distance",
         "tied peaks include",
     ),
+    "forward-stop-at-equality": (
+        "ch_query/search.blood", "df <= best.distance", "df < best.distance",
+        "tied peaks include",
+    ),
     "first-meeting-tie": (
         "ch_query/search.blood", "graph_csr.key_before(cost, node, best.distance, best.meeting)",
         "cost < best.distance", "tied peaks include",
@@ -106,6 +110,27 @@ CASES = {
     ),
 }
 
+WRAP_TEST = "scratch recovery at epoch wrap"
+for direction, queue, node in (("forward", "fq", "src"), ("backward", "bq", "dst")):
+    # Fresh heaps are zero-filled. The line leaves a nonzero ID at the root.
+    start = f"let n{queue[0]} = graph_csr.offer(mut {queue[0]}, mut {queue}, 0, gen, {node},"
+    carry = f"let carry = if gen == 1 && {queue}[0] != 0 {{ 1u64 }} else {{ 0u64 }}"
+    CASES[f"wrap-{direction}-heap"] = (
+        "ch_query/search.blood", start, carry + "\n    " + start.replace(", 0,", ", carry,"), WRAP_TEST,
+    )
+
+clears = {
+    "forward": "for i in 0..forward.len() { forward[i].epoch = 0 }",
+    "backward": "for i in 0..backward.len() { backward[i].epoch = 0 }",
+    "emitted": "for i in 0..emitted.len() { emitted[i] = 0 }",
+}
+for name, clear in clears.items():
+    CASES[f"wrap-skip-{name}"] = ("ch_query/lib.blood", clear, "", WRAP_TEST)
+CASES["wrap-short-clear"] = (
+    "ch_query/lib.blood", "\n        ".join(clears.values()),
+    "\n        ".join(loop.replace(f"{name}.len()", "n") for name, loop in clears.items()), WRAP_TEST,
+)
+
 
 def run_check(work, name):
     result = subprocess.run(
@@ -138,14 +163,16 @@ def main():
                 if status or "passed=1 " not in out:
                     raise SystemExit(f"{case}: bad control\n{out[:1500]}")
                 passed.add(test)
+                print(f"control passed: {test}", flush=True)
             try:
                 path.write_text(source.replace(good, bad))
                 status, out = run_check(work, test)
             finally:
                 path.write_text(source)
-            if status != 1 or "failed=1" not in out or "assert" not in out.lower():
+            failure = next((line for line in out.splitlines()
+                            if "blood failure: assert failed in " in line and test in line), None)
+            if status != 1 or "failed=1" not in out or failure is None:
                 raise SystemExit(f"{case}: missing expected assertion\n{out[:1500]}")
-            failure = next(line for line in out.splitlines() if "assert" in line.lower())
             print(f"{case} detected by {test}: {failure[:200]}", flush=True)
 
 

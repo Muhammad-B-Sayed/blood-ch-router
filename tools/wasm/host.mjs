@@ -13,6 +13,11 @@ function u32(value) {
   return value;
 }
 
+// Validate once before routing and keep the index bytes immutable. Fix all
+// scratch pointers and lengths at allocation, even for a smaller index.
+// Zero stamps and epoch together before use. Never reset the epoch alone.
+// Run one query per scratch at a time. Discard the instance after a trap.
+// The capacity tests deliberately pass short slices to check rejection.
 // The only callers of the slice exports. Blood creates borrows on entry.
 // Check byte products and sums as Numbers before any wasm32 narrowing.
 // The maximum intermediate is under 2^38, exactly representable in JS.

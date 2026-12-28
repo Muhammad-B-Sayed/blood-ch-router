@@ -134,11 +134,14 @@ exercise(damaged, OK, query => {
   query(3, 1, OK, 2n, 3, [3, 0, 1], [5, 0]);
 });
 assert.equal(loads, traces.length);
-assert.ok(calls >= 1000);
+const distinct = traces.reduce((sum, { queries }) =>
+  sum + new Set(queries.map(([src, dst, limits]) => JSON.stringify([src, dst, limits]))).size, 0);
+assert.equal(distinct, 16);
+assert.equal(calls, 1025);
 
 // Run inside tools/verify's existing coordinator slot. Reuse the identical
 // initial arena bytes, slice lengths and operation order on the native ABI.
 const library = "build/ch_kernel.so";
 execFileSync("blood", ["--frozen", "build", "wasm_kernel", "--emit", "cdylib", "-o", library], { stdio: "inherit" });
 execFileSync("python3", ["tools/wasm/native.py", library], { input: JSON.stringify(traces), stdio: ["pipe", "inherit", "inherit"] });
-console.log(`CH01 magic, zero imports, Arc 32/8, Label 24/8, ${rejected} invalid layouts blocked, ${calls} native/Wasm calls matched, stable pages.`);
+console.log(`CH01 magic, zero imports, Arc 32/8, Label 24/8, ${rejected} invalid layouts blocked, ${calls} native/Wasm calls matched (${distinct} distinct, ${calls - distinct} repeats), stable pages.`);

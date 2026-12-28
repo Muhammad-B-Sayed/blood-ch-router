@@ -84,16 +84,21 @@ test "late peak survives a misleading sum of minima" {
 
 test "tied peaks include an endpoint at the exact stopping distance" {
     let g = fixed([1u32,0,2], 3, [original(0,1,2), original(0,2,1), original(2,1,1)])
+    let reverse = fixed([1u32,0,2], 3, [original(1,0,2), original(1,2,1), original(2,0,1)])
     let diamond = fixed([0u32,1,2,3], 4, [
         original(0,2,1), original(0,3,1), original(2,1,1), original(3,1,1),
     ])
     ch_format.validate(g.view_of())?
+    ch_format.validate(reverse.view_of())?
     ch_format.validate(diamond.view_of())?
     let s = Scratch.new(4)
     for seed in 0..32u64 {
         let answer = measured(g.view_of(), mut s, 0, 1, Options { side_seed: seed })?
         assert answer.distance == 2 && answer.meeting == 0
         assert s.nodes().eq([0u32,1])
+        let mirrored = measured(reverse.view_of(), mut s, 1, 0, Options { side_seed: seed })?
+        assert mirrored.distance == 2 && mirrored.meeting == 0
+        assert s.nodes().eq([1u32,0])
         let tie = measured(diamond.view_of(), mut s, 0, 1, Options { side_seed: seed })?
         assert tie.distance == 2 && tie.meeting == 2
         assert s.nodes().eq([0u32,2,1])
@@ -172,7 +177,17 @@ priv fn recovery(index: ch_format.IndexView, wrap: bool) needs { std.test.Assert
     assert sequences == (if n == 4 {144u64} else {400u64})
 }
 
-test "scratch recovery across errors, early stops and epoch wrap" {
+test "damaged shortcut returns to node zero on visit seven" {
+    let bad = damaged_index()
+    ch_format.validate(bad.view_of())?
+    let s = Scratch.new(5)
+    assert (try measured(bad.view_of(), mut s, 3, 4, Options { max_visits: 6 })) is .Err(.VisitLimit)
+    assert s.nodes().len() == 0 && s.edges().len() == 0
+    assert (try measured(bad.view_of(), mut s, 3, 4, Options { max_visits: 7 })) is .Err(.Repeat)
+    assert s.nodes().len() == 0 && s.edges().len() == 0
+}
+
+test "scratch recovery across errors and early stops" {
     let bad = damaged_index()
     let line = line_index()
     ch_format.validate(bad.view_of())?
@@ -199,13 +214,35 @@ test "scratch recovery across errors, early stops and epoch wrap" {
     let second: Result<Answer, Error> = try measured(line.view_of(), mut s,3,0,Options {})
     assert second is .Ok(Answer { distance: 3, .. })
     assert s.nodes().eq([3u32,2,1,0])
-    dirty_wrap(mut s)
-    assert measured_distance(line.view_of(), mut s,0,3)? == 3
-    assert s.epoch[0] == 1
-    for wrap in [false,true] {
-        recovery(line.view_of(), wrap)
-        recovery(bad.view_of(), wrap)
+    recovery(line.view_of(), false)
+    recovery(bad.view_of(), false)
+}
+
+test "scratch recovery at epoch wrap" {
+    let bad = damaged_index()
+    let line = line_index()
+    let isolated = fixed([0u32,1,2,3], 0, [])
+    ch_format.validate(bad.view_of())?
+    ch_format.validate(line.view_of())?
+    ch_format.validate(isolated.view_of())?
+    // The line leaves node 3 queued on both sides. It cannot connect any
+    // pair on the empty graph, even when the next generation is one again.
+    for pair in [(0u32,3u32), (3u32,0u32)] {
+        let s = Scratch.new(5)
+        assert measured_distance(line.view_of(), mut s, 0, 1)? == 1
+        assert s.f_heap[0] == 3 && s.b_heap[0] == 3
+        dirty_wrap(mut s)
+        assert measured_distance(isolated.view_of(), mut s, pair.0, pair.1)? == std.u64.MAX
+        assert s.epoch[0] == 1
+        // Neither search can reach node 1. Slot 4 lies outside this
+        // index but will be used again by the next, larger one.
+        assert s.forward[1].epoch == 0 && s.backward[1].epoch == 0 && s.emitted[1] == 0
+        assert s.forward[4].epoch == 0 && s.backward[4].epoch == 0 && s.emitted[4] == 0
+        assert measured(bad.view_of(), mut s, 1, 4, Options {})?.distance == 2
+        assert s.nodes().eq([1u32,0,4])
     }
+    recovery(line.view_of(), true)
+    recovery(bad.view_of(), true)
 }
 
 test "individual unpacking limits fail before writing past guards" {

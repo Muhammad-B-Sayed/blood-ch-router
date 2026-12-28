@@ -1,30 +1,20 @@
-# Specification — blood-ch-router (v0.1)
+# Exact directed routing in Blood 0.0.25
 
-## Goal
+Build a node-based Contraction Hierarchies router for regional road networks. The native CLI prepares the graph once. Native and freestanding WebAssembly queries must return the exact shortest cost and a route made of original directed edges. Sub-millisecond queries are a performance target.
 
-Build a Contraction Hierarchies (Geisberger et al., 2008) road-network routing engine in pure Blood (`0.0.25`) that preprocesses directed OpenStreetMap road graphs natively into a compact read-only binary index (`CH01`) and answers exact shortest-path + unpacked route queries in sub-millisecond time natively and in freestanding WebAssembly.
+## Graph and answer contracts
 
-## Explicit v0.1 Scope
+- Use dense `u32` node IDs and positive `u32` edge weights. Validate IDs and weights before dropping loops. Keep the minimum weight per ordered pair. Assign original edge IDs in source, then target order. Expose validated forward and reverse CSR through read-only accessors.
+- All distances and shortcut weights are `u64`. Only `u64.MAX` means unreachable. Keep `u32.MAX` available as an edge cost. As an ID or heap position it means absent. Keep node and stored edge counts strictly below `u32.MAX`, including all superseded shortcuts. Reject oversized inputs before narrowing or allocating.
+- Invalid input, invalid query IDs, malformed indexes and capacity errors must be distinguishable from unreachable. A valid self-query costs zero and returns one node. Unreachable pairs return infinity and no path. Failures expose no partial result.
+- For every valid ordered pair, compare reachability and exact cost to Dijkstra on the original graph. Validate endpoints, continuity, direction and the checked sum of original edges on every finite route. For a fixed index and mode, reproduce the same route across builds and platforms. Different valid shortest routes can tie across modes or node labels.
 
-1. **Graph & Cost Domain (`crates/graph_csr`):**
-   - Directed weighted CSR (`u32` node IDs, `u32` edge weights, **`u64` accumulated path/shortcut distances**, `INF_DIST: u64 = u64::MAX`).
-   - Parallel edges deduplicated by minimum weight; self-loops dropped; deterministic tie-breaking by `(dist, node_id)`.
-   - Exact binary-heap Dijkstra reference oracle cross-checked against Blood `pkg/graph`.
-2. **Contraction Hierarchies Preprocessor (`crates/ch_prep`):**
-   - Lazy-updating priority queue (edge difference + contracted neighbors + depth heuristic).
-   - Bounded hop-limited witness search preserving exact shortest distances over remaining uncontracted nodes.
-   - Shortcut edges carry `(mid_node: u32, weight: u64)` (or validated `u32` when bounded) and deterministic `CH01` binary serialization with strict validation on load.
-3. **Zero-Allocation Query Engine (`crates/ch_query`):**
-   - Upward bidirectional Dijkstra with optional stall-on-demand pruning (verified against unstalled CH and exact Dijkstra).
-   - Epoch-stamped preallocated scratch buffers (O(1) query reset, zero heap allocations per query).
-   - Bounded iterative shortcut unpacking (explicit stack cap so corrupt/cyclic shortcut tables fail cleanly instead of overflowing the call stack).
-4. **Freestanding WebAssembly Kernel (`crates/wasm_kernel`):**
-   - `wasm32-unknown-unknown` `@export` API loading packed `CH01` bytes and returning exact distance + unpacked node IDs, paired with a lightweight local HTML/JS map demo.
-5. **Benchmarks:**
-   - Reproducible benchmarks on a real regional OSM/DIMACS graph comparing against `pkg/graph` Dijkstra, RoutingKit, and OSRM under `--profile bench`.
+## Required behavior for v0.1
 
-## Explicitly Deferred (Out of Scope for v0.1)
+1. Build an indexed binary min-heap Dijkstra keyed by `(distance, node_id)`. Cross-check it against the scan implementation and the pinned `pkg/graph` using raw input edges.
+2. Order contractions deterministically. Search a frozen graph excluding the pivot and contracted nodes. Only a proven bypass of equal or lower cost permits skipping a needed shortcut. Store endpoints, midpoint, immutable left and right child edge IDs and exact `u64` cost.
+3. Search upward from both ends. Preallocate scratch and route output, reset by epoch and check every write. Unpack iteratively with hard limits on work, stack and output. Require zero heap allocations per query under native tests. Check optional stall-on-demand against the unstalled search and Dijkstra.
+4. Serialize deterministic `CH01` bytes natively. Validate structure, file integrity, dataset identity and memory requirements before publishing the read-only index. The zero-import `wasm32-unknown-unknown` module loads the index and answers queries for a local browser map.
+5. Measure on a real regional OSM or DIMACS graph. Use identical directed edges, costs and query pairs for Blood, `pkg/graph`, RoutingKit and OSRM under the coordinator's exclusive `bench` profile.
 
-- Turn restrictions / edge-based CH (planned for v0.2)
-- Customizable CH (CCH) for live traffic updates
-- Planet-scale preprocessing on a single laptop
+See [the milestone plan](docs/PLAN.md) for acceptance checks and [architecture](ARCHITECTURE.md) for ownership. Turn restrictions, edge-based CH, live traffic customization and planet-scale preprocessing are outside v0.1.

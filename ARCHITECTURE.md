@@ -1,27 +1,26 @@
-# Architecture — blood-ch-router
+# Router architecture
 
-## Crate Boundaries
+## Target crate dependencies
 
-```text
-crates/graph_csr    (caps: [])      Directed weighted CSR + exact Dijkstra reference
-crates/ch_prep      (caps: [])      Node ordering, witness search, shortcut builder, CH01 serializer
-crates/ch_query     (caps: [])      Upward bidirectional query, stall-on-demand, path unpacking
-crates/wasm_kernel  (caps: [])      Freestanding wasm32-unknown-unknown @export query kernel
-crates/cli          (caps: Stdio/Fs) Native preprocessor, OSM/DIMACS loader, benchmark harness
-```
+The baseline has five crates. Add `ch_format` at the M1 to M2 boundary before implementing contraction. Keep all library crates at `caps: []`. Only the native CLI uses Stdio, Fs and Clock.
 
-## Intermediate Checkpoints
+| Crate | Direct production dependencies in this workspace | Responsibility |
+|---|---|---|
+| `graph_csr` | None | Validated directed CSR, indexed min-heap and reference Dijkstra |
+| `ch_format` | None | Hierarchy records, rank and row layout, `CH01` constants, read-only access and validation |
+| `ch_prep` | `graph_csr`, `ch_format` | Native ordering, witness search, shortcut construction and serialization |
+| `ch_query` | `graph_csr`, `ch_format` | Heap reuse, upward searches, bounded unpacking and optional stalling |
+| `wasm_kernel` | `ch_format`, `ch_query` | Freestanding exports for loading, querying and releasing an index |
+| `cli` | `graph_csr`, `ch_format`, `ch_prep`, `ch_query` | Regional input, native preparation, integration tests and timing |
 
-1. `csr_build`: raw directed edge list -> canonical forward/backward CSR (parallel-edge dedup keeping min weight)
-2. `dijkstra_oracle`: exact shortest distance + path on original CSR (cross-checked with `pkg/graph`)
-3. `ch_contract`: contracted ranks + upward forward/backward graphs + shortcut `(mid_node)` metadata
-4. `ch_query`: distance + meeting node + unpacked original node/edge path
-5. `wasm_abi`: `CH01` bytes loaded into `wasm32` linear memory producing byte-identical routes to native
+`ch_query` hosts M1 parity tests with its existing `graph` and `verify` test dependencies. Give `cli` those same two test dependencies for M2. Remove both direct references to `ch_prep` in the query and WebAssembly manifests. Move the magic constant to `ch_format`. The kernel must have no path to the builder. Production queries cannot call a Dijkstra fallback.
 
-## Milestones
+## Checkpoints and delivery order
 
-- **M1:** Directed weighted CSR + binary min-heap + exact Dijkstra + `pkg/graph` parity tests.
-- **M2:** Sequential Contraction Hierarchies builder + upward bidirectional query + recursive shortcut unpacking, fuzz-tested against exact Dijkstra on thousands of random directed graphs (including disconnected, zero-outdegree, parallel edges, cycles, and equal-weight ties).
-- **M3:** Stall-on-demand pruning + epoch-stamped zero-alloc query scratch (`@budget` verified natively) + `CH01` packed binary format.
-- **M4:** Real OpenStreetMap/DIMACS road graph loader + native benchmarks vs `pkg/graph` Dijkstra and RoutingKit/OSRM.
-- **M5:** Freestanding `wasm32-unknown-unknown` export kernel + interactive local HTML/Canvas/Leaflet browser demo.
+1. **M1.** Compare the two CSR row tables and stable edge IDs, then compare all reference distances. Check every returned path against raw edges. Finish the crate changes above before starting M2.
+2. **M2.** Check survivor distances after each small contraction. Verify ranks, ascending neighbor rows and immutable shortcuts with midpoint, two earlier child IDs and `u64` cost. Compare the unstalled bidirectional query with the M1 references, including the meeting node's two parent chains and iterative expansion. Test epoch-stamped scratch with native allocation checks. Run a real query through a zero-import WebAssembly build.
+3. **M3.** Use static dispatch through `ch_format` for in-memory records and validated little-endian bytes. Require matching pre-load and post-load results. Audit stall-on-demand separately against exact costs and valid original-edge routes.
+4. **M4.** Normalize a regional OSM or DIMACS extract. Check adapters and pair lists before timing Blood, `pkg/graph`, RoutingKit and OSRM.
+5. **M5.** Load once and pass an opaque instance-local handle into queries. Verify native and browser results byte for byte for a fixed index and mode. Display the route on a local HTML and Canvas map.
+
+[The plan](docs/PLAN.md) specifies tie rules, buffer limits and evidence for each checkpoint.

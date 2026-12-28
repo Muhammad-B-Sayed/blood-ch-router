@@ -1,0 +1,267 @@
+namespace ch_query
+
+priv fn original(u: u32, v: u32, cost: u64) -> ch_format.Arc {
+    ch_format.Arc { from: u, to: v, weight: cost, mid: std.u32.MAX, left: std.u32.MAX, right: std.u32.MAX }
+}
+
+priv fn shortcut(u: u32, v: u32, cost: u64, mid: u32, left: u32, right: u32) -> ch_format.Arc {
+    ch_format.Arc { from: u, to: v, weight: cost, mid, left, right }
+}
+
+// Deliberately small hand-authored hierarchies, independent of the builder.
+priv fn fixed(ranks: [u32], originals: u32, arcs: [ch_format.Arc]) -> ch_format.Index {
+    let result = ch_format.Index {
+        original_count: originals
+        ranks: [], arcs: []
+        forward_offsets: [0u32], forward_ids: []
+        backward_offsets: [0u32], backward_ids: []
+    }
+    for r in ranks { result.ranks.push(r) }
+    for e in arcs { result.arcs.push(e) }
+    for u in 0..ranks.len() {
+        for v in 0..ranks.len() {
+            if ranks[v] <= ranks[u] { continue }
+            for i in 0..arcs.len() {
+                let e = arcs[i]
+                if e.from.to_u64() == u && e.to.to_u64() == v { result.forward_ids.push(i.to_u32()) }
+                if e.from.to_u64() == v && e.to.to_u64() == u { result.backward_ids.push(i.to_u32()) }
+            }
+        }
+        result.forward_offsets.push(result.forward_ids.len().to_u32())
+        result.backward_offsets.push(result.backward_ids.len().to_u32())
+    }
+    result
+}
+
+priv fn line_index() -> ch_format.Index {
+    fixed([2u32,0,1,3], 6, [
+        original(0,1,1), original(1,0,1), original(1,2,1),
+        original(2,1,1), original(2,3,1), original(3,2,1),
+        shortcut(0,2,2,1,0,2), shortcut(2,0,2,1,3,1),
+        shortcut(0,3,3,2,6,4), shortcut(3,0,3,2,5,7),
+    ])
+}
+
+priv fn damaged_index() -> ch_format.Index {
+    fixed([0u32,1,2,3,4], 6, [
+        original(0,1,1), original(0,2,1), original(0,4,1),
+        original(1,0,1), original(2,0,1), original(3,0,1),
+        shortcut(1,2,2,0,3,1), shortcut(1,4,2,0,3,2),
+        shortcut(2,1,2,0,4,0), shortcut(3,1,2,0,5,0),
+        shortcut(2,4,4,1,8,7), shortcut(3,2,4,1,9,6),
+        shortcut(3,4,8,2,11,10),
+    ])
+}
+
+@budget(max_heap_allocs: 0)
+priv fn measured(g: ch_format.IndexView, mut s: Scratch, u: u32, v: u32, options: Options) -> Answer fails { Error } {
+    query_with(g, mut s, u, v, options)?
+}
+
+@budget(max_heap_allocs: 0)
+priv fn measured_distance(g: ch_format.IndexView, mut s: Scratch, u: u32, v: u32) -> u64 fails { Error } {
+    distance(g, mut s, u, v)?
+}
+
+test "late peak survives a misleading sum of minima" {
+    let g = fixed([0u32,1,2,3,4], 5, [
+        original(0,3,1), original(0,4,7), original(2,1,8), original(3,2,1), original(4,1,6),
+    ])
+    ch_format.validate(g.view_of())?
+    let s = Scratch.new(5)
+    for seed in 0..64u64 {
+        let answer = measured(g.view_of(), mut s, 0, 1, Options { side_seed: seed })?
+        assert answer.distance == 10 && answer.meeting == 3
+        assert s.nodes().eq([0u32,3,2,1])
+        assert s.edges().eq([0u32,3,2])
+        assert measured_distance(g.view_of(), mut s, 0, 1)? == 10
+        assert s.nodes().len() == 0 && s.edges().len() == 0
+        let unreachable = measured(g.view_of(), mut s, 1, 0, Options {})?
+        assert unreachable.distance == std.u64.MAX && unreachable.meeting == std.u32.MAX
+        assert s.nodes().len() == 0 && s.edges().len() == 0
+    }
+}
+
+test "tied peaks include an endpoint at the exact stopping distance" {
+    let g = fixed([1u32,0,2], 3, [original(0,1,2), original(0,2,1), original(2,1,1)])
+    let diamond = fixed([0u32,1,2,3], 4, [
+        original(0,2,1), original(0,3,1), original(2,1,1), original(3,1,1),
+    ])
+    ch_format.validate(g.view_of())?
+    ch_format.validate(diamond.view_of())?
+    let s = Scratch.new(4)
+    for seed in 0..32u64 {
+        let answer = measured(g.view_of(), mut s, 0, 1, Options { side_seed: seed })?
+        assert answer.distance == 2 && answer.meeting == 0
+        assert s.nodes().eq([0u32,1])
+        let tie = measured(diamond.view_of(), mut s, 0, 1, Options { side_seed: seed })?
+        assert tie.distance == 2 && tie.meeting == 2
+        assert s.nodes().eq([0u32,2,1])
+    }
+}
+
+test "either search can finish alone" {
+    let s = Scratch.new(3)
+    for ranks in [[0u32,1,2], [2u32,1,0]] {
+        let g = fixed(ranks, 2, [original(0,1,1), original(1,2,1)])
+        ch_format.validate(g.view_of())?
+        assert measured(g.view_of(), mut s, 0, 2, Options {})?.distance == 2
+        assert s.nodes().eq([0u32,1,2])
+        assert measured_distance(g.view_of(), mut s, 2, 0)? == std.u64.MAX
+    }
+}
+
+test "wide shortcut costs, self, invalid IDs and empty scratch" {
+    let g = fixed([1u32,0,2], 2, [
+        original(0,1,4294967295), original(1,2,4294967295), shortcut(0,2,8589934590,1,0,1),
+    ])
+    ch_format.validate(g.view_of())?
+    let s = Scratch.new(3)
+    assert measured(g.view_of(), mut s, 0, 2, Options {})?.distance == 8589934590
+    assert s.nodes().eq([0u32,1,2])
+    assert s.edges().eq([0u32,1])
+    assert measured(g.view_of(), mut s, 1, 1, Options {})?.distance == 0
+    assert s.nodes().eq([1u32]) && s.edges().len() == 0
+    assert (try measured(g.view_of(), mut s, 3, 0, Options {})) is .Err(.InvalidNode)
+    assert s.nodes().len() == 0 && s.edges().len() == 0
+    assert (try measured_distance(g.view_of(), mut s, 0, 3)) is .Err(.InvalidNode)
+    let small = Scratch.new(2)
+    assert (try measured(g.view_of(), mut small, 0, 2, Options {})) is .Err(.Capacity)
+    let empty = fixed([],0,[])
+    assert (try measured_distance(empty.view_of(), mut s, 0, 0)) is .Err(.InvalidNode)
+}
+
+priv fn dirty_wrap(mut s: Scratch) {
+    s.epoch[0] = std.u32.MAX
+    for i in 0..s.forward.len() {
+        s.forward[i].epoch = 1
+        s.backward[i].epoch = 1
+        s.emitted[i] = 1
+    }
+}
+
+priv fn recovery(index: ch_format.IndexView, wrap: bool) needs { std.test.Asserts } {
+    let n = index.ranks.len().to_u32()
+    let sequences: u64 = 0
+    for a in 0..n {
+        for b in 0..n {
+            if a == b { continue }
+            for u in 0..n {
+                for v in 0..n {
+                    if u == v { continue }
+                    let s = Scratch.new(n)
+                    let fresh = Scratch.new(n)
+                    let first: Result<Answer, Error> = try measured(index, mut s, a, b, Options {})
+                    if first.is_err() { assert s.nodes().len() == 0 && s.edges().len() == 0 }
+                    if wrap { dirty_wrap(mut s) }
+                    let expected: Result<Answer, Error> = try measured(index, mut fresh, u, v, Options {})
+                    let got: Result<Answer, Error> = try measured(index, mut s, u, v, Options {})
+                    match (got,expected) {
+                        (.Ok(x),.Ok(y)) => { assert x == y }
+                        (.Err(x),.Err(y)) => { assert x == y }
+                        _ => { std.test.fail_msg("reused and fresh scratch disagree") }
+                    }
+                    assert s.nodes().eq(fresh.nodes())
+                    assert s.edges().eq(fresh.edges())
+                    if wrap { assert s.epoch[0] == 1 }
+                    sequences += 1
+                }
+            }
+        }
+    }
+    assert sequences == (if n == 4 {144u64} else {400u64})
+}
+
+test "scratch recovery across errors, early stops and epoch wrap" {
+    let bad = damaged_index()
+    let line = line_index()
+    ch_format.validate(bad.view_of())?
+    ch_format.validate(line.view_of())?
+    let s = Scratch.new(5)
+    for pair in [(4u32,0u32), (3u32,1u32), (1u32,4u32), (1u32,2u32)] {
+        assert (try measured(bad.view_of(), mut s, 3, 4, Options {})) is .Err(.Repeat)
+        assert s.nodes().len() == 0 && s.edges().len() == 0
+        let result: Result<Answer, Error> = try measured(bad.view_of(), mut s, pair.0, pair.1, Options {})
+        assert result.is_ok()
+        let .Ok(a) = result else { return }
+        if pair.0 == 4 {
+            assert a.distance == std.u64.MAX
+        } else {
+            assert a.distance == 2
+            assert s.nodes().eq([pair.0,0u32,pair.1])
+        }
+    }
+    let first: Result<Answer, Error> = try measured(line.view_of(), mut s, 0,1, Options {})
+    assert first is .Ok(Answer { distance: 1, .. })
+    assert s.f_heap[0] == 3 && s.b_heap[0] == 3
+    assert s.forward[3].distance == 3 && s.backward[3].distance == 2
+    assert s.forward[3].position == 0 && s.backward[3].position == 0
+    let second: Result<Answer, Error> = try measured(line.view_of(), mut s,3,0,Options {})
+    assert second is .Ok(Answer { distance: 3, .. })
+    assert s.nodes().eq([3u32,2,1,0])
+    dirty_wrap(mut s)
+    assert measured_distance(line.view_of(), mut s,0,3)? == 3
+    assert s.epoch[0] == 1
+    for wrap in [false,true] {
+        recovery(line.view_of(), wrap)
+        recovery(bad.view_of(), wrap)
+    }
+}
+
+test "individual unpacking limits fail before writing past guards" {
+    let line = line_index()
+    let s = Scratch.new(4)
+    let exact = Options { max_stack:3, max_visits:5, max_edges:3, max_nodes:4, max_chain:1 }
+    let ok = measured(line.view_of(), mut s, 0,3,exact)?
+    assert ok.distance == 3 && s.nodes().eq([0u32,1,2,3])
+    s.stack[2] = 77
+    assert (try measured(line.view_of(), mut s,0,3,Options { max_stack:2 })) is .Err(.StackLimit)
+    assert s.stack[2] == 77 && s.nodes().len() == 0
+    s.ids[2] = 77
+    assert (try measured(line.view_of(), mut s,0,3,Options { max_visits:4 })) is .Err(.VisitLimit)
+    assert s.ids[2] == 77 && s.edges().len() == 0
+    assert (try measured(line.view_of(), mut s,0,3,Options { max_edges:2 })) is .Err(.EdgeLimit)
+    assert s.ids[2] == 77 && s.nodes().len() == 0
+    s.route[3] = 77
+    assert (try measured(line.view_of(), mut s,0,3,Options { max_nodes:3 })) is .Err(.NodeLimit)
+    assert s.route[3] == 77 && s.edges().len() == 0
+    let peak = fixed([0u32,2,1],2,[original(0,1,1),original(1,2,1)])
+    assert (try measured(peak.view_of(), mut s,0,2,Options { max_chain:1 })) is .Err(.ChainLimit)
+    assert s.nodes().len() == 0
+    assert measured(peak.view_of(), mut s,0,2,Options {})?.distance == 2
+}
+
+test "malformed children cannot recurse or leak a route prefix" {
+    let line = line_index()
+    let s = Scratch.new(4)
+    for child in [8u32, std.u32.MAX, 0u32, 5u32] {
+        line.arcs[8].left = child
+        assert (try measured(line.view_of(), mut s,0,3,Options {})) is .Err(.BadIndex)
+        assert s.nodes().len() == 0 && s.edges().len() == 0
+    }
+    line.arcs[8].left = 6
+    line.arcs[8].weight = 4
+    assert (try measured(line.view_of(), mut s,0,3,Options {})) is .Err(.BadIndex)
+    line.arcs[8].weight = 3
+    line.arcs[8].mid = 1
+    assert (try measured(line.view_of(), mut s,0,3,Options {})) is .Err(.BadIndex)
+    line.arcs[8].mid = 2
+    assert measured(line.view_of(), mut s,0,3,Options {})?.distance == 3
+    line.ranks[0] = 3
+    assert (try parent_edge(line.view_of(), s.forward,3,s.epoch[0],false)) is .Err(.BadIndex)
+}
+
+test "every endpoint of both children is checked before expansion" {
+    let s = Scratch.new(4)
+    for broken in [0u32,1,2,3] {
+        let line = line_index()
+        if broken == 0 { line.arcs[6].from = 1 }
+        if broken == 1 { line.arcs[6].to = 3 }
+        if broken == 2 { line.arcs[4].from = 1 }
+        if broken == 3 { line.arcs[4].to = 0 }
+        assert (try measured(line.view_of(), mut s,0,3,Options {})) is .Err(.BadIndex)
+        assert s.nodes().len() == 0 && s.edges().len() == 0
+        let valid = line_index()
+        assert measured(valid.view_of(), mut s,3,0,Options {})?.distance == 3
+    }
+}

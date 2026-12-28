@@ -1,0 +1,72 @@
+namespace ch_query
+
+priv fn search(index: ch_format.IndexView, src: u32, dst: u32,
+    mut f: [graph_csr.Label], mut b: [graph_csr.Label], mut fq: [u32], mut bq: [u32], gen: u32, seed: u64) -> Answer fails { Error } {
+    let nf = graph_csr.offer(mut f, mut fq, 0, gen, src, 0, graph_csr.NO_ID)
+    let nb = graph_csr.offer(mut b, mut bq, 0, gen, dst, 0, graph_csr.NO_ID)
+    let best = Answer { distance: graph_csr.INF_DIST, meeting: graph_csr.NO_ID, node_count: 0, edge_count: 0 }
+    let random = seed % 4294967296
+    while nf > 0 || nb > 0 {
+        let u = if nf == 0 { graph_csr.NO_ID } else { fq[0] }
+        let v = if nb == 0 { graph_csr.NO_ID } else { bq[0] }
+        // Heap membership implies a label stamped in this search.
+        let df = if nf == 0 { graph_csr.INF_DIST } else { f[u.to_u64()].distance }
+        let db = if nb == 0 { graph_csr.INF_DIST } else { b[v.to_u64()].distance }
+        let can_f = nf > 0 && df <= best.distance
+        let can_b = nb > 0 && db <= best.distance
+        if !can_f && !can_b { break }
+        // A stopped frontier still supplies meeting labels. Summing the
+        // two minima can discard a cheaper peak already reached on one side.
+        let use_f = can_f
+        if can_f && can_b {
+            if seed == 0 {
+                use_f = !graph_csr.key_before(db, v, df, u)
+            } else {
+                random = (1664525 * random + 1013904223) % 4294967296
+                use_f = random < 2147483648
+            }
+        }
+        if use_f {
+            nf = step(index, index.forward_offsets, index.forward_ids, false,
+                mut f, b, mut fq, nf, gen, mut best)?
+        } else {
+            nb = step(index, index.backward_offsets, index.backward_ids, true,
+                mut b, f, mut bq, nb, gen, mut best)?
+        }
+    }
+    best
+}
+
+priv fn step(index: ch_format.IndexView, offsets: [u32], ids: [u32], reverse: bool,
+    mut labels: [graph_csr.Label], opposite: [graph_csr.Label], mut heap: [u32], size: u64,
+    gen: u32, mut best: Answer) -> u64 fails { Error } {
+    let node = graph_csr.take_min(mut labels, mut heap, size)
+    let u = node.to_u64()
+    let dist = labels[u].distance
+    if opposite[u].epoch == gen {
+        let cost = graph_csr.add_distance(dist, opposite[u].distance)
+        if cost != graph_csr.INF_DIST && graph_csr.key_before(cost, node, best.distance, best.meeting) {
+            best.distance = cost
+            best.meeting = node
+        }
+    }
+    let start = offsets[u].to_u64()
+    let end = offsets[u+1].to_u64()
+    if end < start || end > ids.len() { fail .BadIndex }
+    let len = size - 1
+    for pos in start..end {
+        let id = ids[pos]
+        if id.to_u64() >= index.arcs.len() { fail .BadIndex }
+        let e = index.arcs[id.to_u64()]
+        let owner = if reverse { e.to } else { e.from }
+        let neighbor = if reverse { e.from } else { e.to }
+        let v = neighbor.to_u64()
+        if node != owner || v >= index.ranks.len() || index.ranks[v] <= index.ranks[u] ||
+            e.weight == 0 || e.weight == graph_csr.INF_DIST { fail .BadIndex }
+        let cost = graph_csr.add_distance(dist, e.weight)
+        // Apply the stopping bound on pop. Keep tentative keys from this
+        // expansion until the next search resets its logical heap length.
+        len = graph_csr.offer(mut labels, mut heap, len, gen, neighbor, cost, id)
+    }
+    len
+}

@@ -31,6 +31,39 @@ CASES = {
         "graph_csr/lib.blood", "a.weight.cmp(b.weight)",
         "b.weight.cmp(a.weight)", "CSR edge IDs agree",
     ),
+    "sum-minima": (
+        "ch_query/search.blood", "if !can_f && !can_b { break }",
+        """if !can_f && !can_b { break }
+        if best.distance != graph_csr.INF_DIST && graph_csr.add_distance(df,db) >= best.distance { break }""",
+        "late peak survives",
+    ),
+    "stop-at-equality": (
+        "ch_query/search.blood", "db <= best.distance", "db < best.distance",
+        "tied peaks include",
+    ),
+    "first-meeting-tie": (
+        "ch_query/search.blood", "graph_csr.key_before(cost, node, best.distance, best.meeting)",
+        "cost < best.distance", "tied peaks include",
+    ),
+    "largest-meeting": (
+        "ch_query/search.blood", "graph_csr.key_before(cost, node, best.distance, best.meeting)",
+        "graph_csr.key_before(cost, best.meeting, best.distance, node)", "tied peaks include",
+    ),
+    "stale-distances": (
+        "ch_query/search.blood", "if opposite[u].epoch == gen {",
+        "if opposite[u].epoch != 0 {", "scratch recovery across",
+    ),
+    "stale-settled": (
+        "ch_query/search.blood", "let cost = graph_csr.add_distance(dist, e.weight)",
+        """if labels[v].epoch != 0 && labels[v].position == graph_csr.NO_ID { continue }
+        let cost = graph_csr.add_distance(dist, e.weight)""",
+        "scratch recovery across",
+    ),
+    "stale-heap": (
+        "ch_query/search.blood", "mut fq, 0, gen, src,",
+        "mut fq, if gen > 1 { 1u64 } else { 0u64 }, gen, src,",
+        "scratch recovery across",
+    ),
 }
 
 

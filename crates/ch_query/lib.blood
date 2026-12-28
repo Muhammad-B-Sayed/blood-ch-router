@@ -1,16 +1,134 @@
 namespace ch_query
 
-/// Placeholder wrapper delegating to exact Dijkstra until M2 CH query replaces it.
-pub fn query_distance_oracle(g: graph_csr.CsrGraph, src: u32, dst: u32) -> u64 fails { graph_csr.Error } {
-    graph_csr.dijkstra(g, src, dst)?.distance
+@derive(Copy, Eq, Show)
+pub enum Error {
+    InvalidNode, Capacity, BadIndex, Repeat,
+    StackLimit, VisitLimit, ChainLimit, NodeLimit, EdgeLimit,
 }
 
-test "ch_query baseline matches exact CSR Dijkstra" {
-    let edges = [
-        graph_csr.DirectedEdge { from: 0u32, to: 1u32, weight: 7u32 },
-        graph_csr.DirectedEdge { from: 1u32, to: 2u32, weight: 3u32 },
-        graph_csr.DirectedEdge { from: 0u32, to: 2u32, weight: 20u32 },
-    ]
-    let g = graph_csr.build_csr(3u32, edges)?
-    assert query_distance_oracle(g, 0u32, 2u32)? == 10u64
+@derive(Copy, Eq, Show)
+pub struct Answer {
+    pub distance: u64
+    pub meeting: u32
+    pub node_count: u32
+    pub edge_count: u32
+}
+
+/// Nonzero seeds vary the interleaving of the two frontiers. Safety limits
+/// can only lower the structural bounds, never raise them.
+@derive(Copy)
+pub struct Options {
+    pub side_seed: u64 = 0
+    pub distance_only: bool = false
+    pub max_chain: u64 = std.u64.MAX
+    pub max_stack: u64 = std.u64.MAX
+    pub max_visits: u64 = std.u64.MAX
+    pub max_nodes: u64 = std.u64.MAX
+    pub max_edges: u64 = std.u64.MAX
+}
+
+/// One owner per concurrent caller. The index is shared read-only.
+/// Only the lengths of the last successful result delimit published output.
+pub struct Scratch {
+    priv forward: Vec<graph_csr.Label>
+    priv backward: Vec<graph_csr.Label>
+    priv f_heap: Vec<u32>
+    priv b_heap: Vec<u32>
+    priv chain: Vec<u32>
+    priv stack: Vec<u32>
+    priv emitted: Vec<u32>
+    priv epoch: Vec<u32>
+    priv route: Vec<u32>
+    priv ids: Vec<u32>
+    priv node_count: u64
+    priv edge_count: u64
+}
+
+pub fn Scratch.new(n: u32) -> Scratch {
+    let size = n.to_u64()
+    let path = if size == 0 { 0u64 } else { size - 1 }
+    Scratch {
+        forward: Vec.filled<graph_csr.Label>(size, graph_csr.empty_label())
+        backward: Vec.filled<graph_csr.Label>(size, graph_csr.empty_label())
+        f_heap: Vec.filled<u32>(size, 0)
+        b_heap: Vec.filled<u32>(size, 0)
+        chain: Vec.filled<u32>(path, 0)
+        stack: Vec.filled<u32>(size, 0)
+        emitted: Vec.filled<u32>(size, 0)
+        epoch: Vec.filled<u32>(1, 0)
+        route: Vec.filled<u32>(size, 0)
+        ids: Vec.filled<u32>(path, 0)
+        node_count: 0
+        edge_count: 0
+    }
+}
+
+pub fn Scratch.nodes(s: Scratch) -> [u32] { s.route[0..s.node_count] }
+pub fn Scratch.edges(s: Scratch) -> [u32] { s.ids[0..s.edge_count] }
+
+pub fn query(index: ch_format.IndexView, mut scratch: Scratch, src: u32, dst: u32) -> Answer fails { Error } {
+    query_with(index, mut scratch, src, dst, Options {})?
+}
+
+pub fn distance(index: ch_format.IndexView, mut scratch: Scratch, src: u32, dst: u32) -> u64 fails { Error } {
+    query_with(index, mut scratch, src, dst, Options { distance_only: true })?.distance
+}
+
+pub fn query_with(index: ch_format.IndexView, mut s: Scratch, src: u32, dst: u32, options: Options) -> Answer fails { Error } {
+    s.node_count = 0
+    s.edge_count = 0
+    let n = s.forward.len()
+    let forward = s.forward.slice_mut(0,n)
+    let backward = s.backward.slice_mut(0,n)
+    let f_heap = s.f_heap.slice_mut(0,n)
+    let b_heap = s.b_heap.slice_mut(0,n)
+    let chain = s.chain.slice_mut(0,s.chain.len())
+    let stack = s.stack.slice_mut(0,n)
+    let emitted = s.emitted.slice_mut(0,n)
+    let epoch = s.epoch.slice_mut(0,1)
+    let route = s.route.slice_mut(0,n)
+    let ids = s.ids.slice_mut(0,s.ids.len())
+    let answer = run(index, src, dst, mut forward, mut backward, mut f_heap, mut b_heap,
+        mut chain, mut stack, mut emitted, mut epoch, mut route, mut ids, options)?
+    s.node_count = answer.node_count.to_u64()
+    s.edge_count = answer.edge_count.to_u64()
+    answer
+}
+
+/// Borrow a validated immutable index and disjoint work buffers. Zero all
+/// stamps and epoch before first use. Reuse the same buffers together.
+/// On failure discard the output, even if a prefix was written.
+pub fn run(index: ch_format.IndexView, src: u32, dst: u32,
+    mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],
+    mut f_heap: [u32], mut b_heap: [u32], mut chain: [u32], mut stack: [u32],
+    mut emitted: [u32], mut epoch: [u32], mut nodes: [u32], mut edges: [u32],
+    options: Options) -> Answer fails { Error } {
+    let n = index.ranks.len()
+    if src.to_u64() >= n || dst.to_u64() >= n { fail .InvalidNode }
+    if n >= std.u32.MAX.to_u64() || index.forward_offsets.len() != n+1 ||
+        index.backward_offsets.len() != n+1 || index.original_count.to_u64() > index.arcs.len() {
+        fail .BadIndex
+    }
+    if forward.len() < n || backward.len() < n || f_heap.len() < n ||
+        b_heap.len() < n || emitted.len() < n || epoch.len() == 0 { fail .Capacity }
+    if src == dst {
+        if !options.distance_only {
+            if nodes.len() == 0 { fail .Capacity }
+            if options.max_nodes == 0 { fail .NodeLimit }
+            nodes[0] = src
+        }
+        return Answer { distance: 0, meeting: src, node_count: if options.distance_only { 0 } else { 1 }, edge_count: 0 }
+    }
+    if epoch[0] == std.u32.MAX {
+        // Clear entire capacities, even if a smaller index is using this scratch.
+        for i in 0..forward.len() { forward[i].epoch = 0 }
+        for i in 0..backward.len() { backward[i].epoch = 0 }
+        for i in 0..emitted.len() { emitted[i] = 0 }
+        epoch[0] = 0
+    }
+    epoch[0] += 1
+    let gen = epoch[0]
+    let best = search(index, src, dst, mut forward, mut backward, mut f_heap, mut b_heap, gen, options.side_seed)?
+    if best.distance == graph_csr.INF_DIST || options.distance_only { return best }
+    unpack(index, src, dst, best, forward, backward, gen, mut chain, mut stack, mut emitted, mut nodes, mut edges, options)?
 }

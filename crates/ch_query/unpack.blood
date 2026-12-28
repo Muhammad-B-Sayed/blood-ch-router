@@ -1,0 +1,115 @@
+namespace ch_query
+
+@derive(Copy)
+priv struct Output {
+    priv cost: u64 = 0
+    priv visits: u64 = 0
+    priv length: u64 = 0
+    priv current: u32
+}
+
+/// Parents always point back down in rank, even on the backward search.
+/// The edge itself remains in the original direction of travel.
+priv fn parent_edge(index: ch_format.IndexView, labels: [graph_csr.Label], node: u32,
+    gen: u32, reverse: bool) -> u32 fails { Error } {
+    let u = node.to_u64()
+    if labels[u].epoch != gen { fail .BadIndex }
+    let id = labels[u].parent
+    if id.to_u64() >= index.arcs.len() { fail .BadIndex }
+    let e = index.arcs[id.to_u64()]
+    let child = if reverse { e.from } else { e.to }
+    let parent = (if reverse { e.to } else { e.from }).to_u64()
+    if child != node || parent >= index.ranks.len() || index.ranks[parent] >= index.ranks[u] {
+        fail .BadIndex
+    }
+    id
+}
+
+priv fn unpack(index: ch_format.IndexView, src: u32, dst: u32, best: Answer,
+    f: [graph_csr.Label], b: [graph_csr.Label], gen: u32, mut chain: [u32], mut stack: [u32],
+    mut emitted: [u32], mut nodes: [u32], mut edges: [u32], limits: Options) -> Answer fails { Error } {
+    let n = index.ranks.len()
+    let max_chain = std.num.min(n-1, limits.max_chain)
+    let count: u64 = 0
+    let v = best.meeting
+    while v != src {
+        if count >= max_chain { fail .ChainLimit }
+        if count >= chain.len() { fail .Capacity }
+        let id = parent_edge(index, f, v, gen, false)?
+        chain[count] = id
+        count += 1
+        v = index.arcs[id.to_u64()].from
+    }
+    if limits.max_nodes == 0 { fail .NodeLimit }
+    if nodes.len() == 0 { fail .Capacity }
+    let out = Output { current: src }
+    nodes[0] = src
+    emitted[src.to_u64()] = gen
+    let left = count
+    while left > 0 {
+        left -= 1
+        expand(index, chain[left], gen, mut out, mut stack, mut emitted, mut nodes, mut edges, limits)?
+    }
+    v = best.meeting
+    while v != dst {
+        if count >= max_chain { fail .ChainLimit }
+        let id = parent_edge(index, b, v, gen, true)?
+        count += 1
+        expand(index, id, gen, mut out, mut stack, mut emitted, mut nodes, mut edges, limits)?
+        v = index.arcs[id.to_u64()].to
+    }
+    if out.current != dst || out.cost != best.distance { fail .BadIndex }
+    Answer { distance: best.distance, meeting: best.meeting,
+        node_count: (out.length+1).to_u32(), edge_count: out.length.to_u32() }
+}
+
+priv fn expand(index: ch_format.IndexView, root: u32, gen: u32, mut out: Output,
+    mut stack: [u32], mut emitted: [u32], mut nodes: [u32], mut edges: [u32],
+    limits: Options) fails { Error } {
+    let n = index.ranks.len()
+    let max_stack = std.num.min(n, limits.max_stack)
+    let max_visits = std.num.min(2*(n-1), limits.max_visits)
+    if max_stack == 0 { fail .StackLimit }
+    if stack.len() == 0 { fail .Capacity }
+    let depth: u64 = 1
+    stack[0] = root
+    while depth > 0 {
+        if out.visits >= max_visits { fail .VisitLimit }
+        out.visits += 1
+        depth -= 1
+        let id = stack[depth]
+        if id.to_u64() >= index.arcs.len() { fail .BadIndex }
+        let e = index.arcs[id.to_u64()]
+        let v = e.to.to_u64()
+        if e.from != out.current || v >= n || e.weight == 0 || e.weight == graph_csr.INF_DIST {
+            fail .BadIndex
+        }
+        if id < index.original_count {
+            if e.mid != graph_csr.NO_ID || e.left != graph_csr.NO_ID ||
+                e.right != graph_csr.NO_ID || e.weight > std.u32.MAX.to_u64() { fail .BadIndex }
+            if emitted[v] == gen { fail .Repeat }
+            if out.length >= n-1 || out.length >= limits.max_edges { fail .EdgeLimit }
+            if out.length+1 >= limits.max_nodes { fail .NodeLimit }
+            if out.length >= edges.len() || out.length+1 >= nodes.len() { fail .Capacity }
+            edges[out.length] = id
+            out.length += 1
+            nodes[out.length] = e.to
+            emitted[v] = gen
+            out.current = e.to
+            out.cost = graph_csr.add_distance(out.cost, e.weight)
+        } else {
+            if e.left >= id || e.right >= id || e.mid.to_u64() >= n { fail .BadIndex }
+            let mid = index.ranks[e.mid.to_u64()]
+            let a = index.arcs[e.left.to_u64()]
+            let b = index.arcs[e.right.to_u64()]
+            if mid >= index.ranks[e.from.to_u64()] || mid >= index.ranks[v] ||
+                a.from != e.from || a.to != e.mid || b.from != e.mid || b.to != e.to ||
+                graph_csr.add_distance(a.weight, b.weight) != e.weight { fail .BadIndex }
+            if depth + 2 > max_stack { fail .StackLimit }
+            if depth + 2 > stack.len() { fail .Capacity }
+            stack[depth] = e.right
+            stack[depth+1] = e.left
+            depth += 2
+        }
+    }
+}

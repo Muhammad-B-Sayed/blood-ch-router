@@ -17,4 +17,4 @@ Build a node-based Contraction Hierarchies router for regional road networks. Th
 4. Serialize deterministic `CH01` bytes natively. Validate structure, file integrity, dataset identity and memory requirements before publishing the read-only index. The zero-import `wasm32-unknown-unknown` module loads the index and answers queries for a local browser map.
 5. Measure on a real regional OSM or DIMACS graph. Use identical directed edges, costs and query pairs for Blood, `pkg/graph`, RoutingKit and OSRM under the coordinator's exclusive `bench` profile.
 
-See [the milestone plan](docs/PLAN.md) for acceptance checks and [architecture](ARCHITECTURE.md) for ownership. Turn restrictions, edge-based CH, live traffic customization and planet-scale preprocessing are outside v0.1.
+See [the milestone plan](docs/PLAN.md) for delivery order, [the verification design](docs/VERIFICATION.md) for acceptance checks and [architecture](ARCHITECTURE.md) for ownership. Turn restrictions, edge-based CH, live traffic customization and planet-scale preprocessing are outside v0.1.

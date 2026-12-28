@@ -1,33 +1,22 @@
 # blood-ch-router
 
-A Contraction Hierarchies (CH) road-network routing engine in pure Blood (`0.0.25`) with a native preprocessor and a freestanding WebAssembly (`wasm32-unknown-unknown`) query kernel for sub-millisecond offline routing in the browser.
+A Contraction Hierarchies (CH) road-network routing engine written in pure Blood (`0.0.25`), combining a native preprocessor with a freestanding WebAssembly (`wasm32-unknown-unknown`) query kernel for sub-millisecond offline browser routing.
 
-## What Makes This Project Distinct
+## Current Status (Day-0 Baseline)
 
-- **True Contraction Hierarchies (not basic A*):** Implements directed weighted CSR graphs, edge-difference contraction ordering, bounded witness searches, shortcut edge creation, upward bidirectional queries, and recursive shortcut path unpacking.
-- **Exact correctness oracle:** Every CH query is checked against textbook Dijkstra (plus Blood's first-party `pkg/graph`) over synthetic and real OpenStreetMap road graphs to guarantee exact shortest-path distance equivalence.
-- **Zero-allocation query hot path + browser WASM:** Native preprocessing outputs a compact read-only binary CH graph that runs with preallocated scratch buffers natively and inside a tiny zero-import WebAssembly module (`wasm32-unknown-unknown`).
-- **Direct benchmark rivals:** Compared head-to-head against RoutingKit and OSRM on identical directed graphs and integer travel-cost weights.
-
-## Workspace Layout
-
-- `crates/graph_csr`: Pure (`caps: []`) directed weighted Compressed Sparse Row (CSR) graph + exact Dijkstra reference oracle.
-- `crates/ch_prep`: Pure (`caps: []`) Contraction Hierarchies preprocessor (node ordering, witness search, shortcut generation, packed binary CH serializer).
-- `crates/ch_query`: Pure (`caps: []`) preallocated zero-allocation upward bidirectional CH query engine + shortcut path unpacking + `pkg/verify` differential tests against `pkg/graph`.
-- `crates/wasm_kernel`: Freestanding `wasm32-unknown-unknown` `@export` query kernel for the interactive browser map demo.
-- `crates/cli`: Native OSM/graph loader, CH preprocessor CLI, and reproducible benchmark runner.
+- **Implemented & verified today:**
+  - Workspace pinned to Blood `0.0.25` with `verify` and `graph` locked in `package.lock`.
+  - Pure (`caps: []`) directed weighted CSR graph + `u64`-distance exact Dijkstra oracle (`crates/graph_csr`), starter `ch_prep` / `ch_query` / `cli`, and a verified **2.8 KB** freestanding WebAssembly kernel (`crates/wasm_kernel` -> `build/ch_kernel.wasm`) with zero imports.
+- **Planned v0.1 Roadmap (not yet built):**
+  - CSR parallel-edge min-weight deduplication + binary-heap exact Dijkstra cross-checked against Blood `pkg/graph`.
+  - Full Contraction Hierarchies preprocessor (edge-difference ordering, bounded witness search, shortcut edge creation, packed read-only `CH01` binary serializer).
+  - Preallocated zero-allocation upward bidirectional CH query engine + stall-on-demand pruning + bounded iterative/recursive shortcut path unpacking.
+  - Real regional OpenStreetMap/DIMACS road-graph loader, interactive browser map demo, and reproducible benchmarks against `pkg/graph`, RoutingKit, and OSRM.
 
 ## Quick Commands
 
 ```sh
-# Check host load
 python3 /home/bassam/Projects/_coord/gate.py status
-
-# Type-check and test
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router -- blood check
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router -- blood test
-
-# Build native CLI and freestanding browser WASM kernel
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router -- blood build cli.main -o build/blood-ch-router
-python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router -- blood build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router --profile blood -- sh -c 'blood check && blood test'
+python3 /home/bassam/Projects/_coord/gate.py run --project blood-ch-router --profile blood -- sh -c 'blood build cli.main -o build/blood-ch-router && blood build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm'
 ```

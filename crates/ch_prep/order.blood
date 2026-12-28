@@ -1,0 +1,66 @@
+namespace ch_prep
+
+// At most two incident arcs per other node. Handle the subtraction
+// before narrowing the potentially quadratic number of new pairs.
+priv fn score(added: u64, removed: u64, p: Priority) -> i64 fails { Error } {
+    let extra = p.neighbors.to_u64() + p.depth.to_u64()
+    if added < removed { return extra.to_i64() - (removed - added).to_i64() }
+    if added - removed > std.i64.MAX.to_u64() - extra { fail .Capacity }
+    (added - removed + extra).to_i64()
+}
+
+// Shift even the most negative score above zero for the CSR min-heap.
+// The maximum i64 plus this offset is still below u64.MAX.
+priv fn priority_key(g: Work, v: u32, options: Options, mut s: Search) -> u64 fails { Error } {
+    let ignored = Stats {}
+    let empty: Vec<ch_format.Arc> = []
+    let value = evaluate(g, v, options, mut s, mut ignored, mut empty, true)?
+    let offset = 2 * g.ranks.len()
+    if value < 0 { offset - (0 - value).to_u64() } else { offset + value.to_u64() }
+}
+
+priv fn choose(g: Work, options: Options, mut s: Search, mut keys: [graph_csr.Label],
+    mut heap: [u32], size: u64) -> u32 fails { Error } {
+    while true {
+        let pivot = graph_csr.take_min(mut keys, mut heap, size)
+        if size == 1 { return pivot }
+        let cost = priority_key(g, pivot, options, mut s)?
+        let next = heap[0]
+        if graph_csr.key_before(cost, pivot, keys[next.to_u64()].distance, next) { return pivot }
+        // Only a popped key can be stale. Forget its settled mark before
+        // putting it back, even when the updated score has increased.
+        keys[pivot.to_u64()].epoch = 0
+        let _ = graph_csr.offer(mut keys, mut heap, size - 1, 1, pivot, cost, ch_format.NO_ID)
+    }
+    fail .InvalidOrder
+}
+
+/// Empty order selects lazy priorities. A supplied order must name each
+/// vertex exactly once. All construction state stays local until validation.
+pub fn build(g: graph_csr.CsrGraph, options: Options, order: [u32]) -> Build fails { Error } {
+    let work = prepare(g, options.count_limit, order)?
+    let n = work.ranks.len()
+    let s = scratch(n)
+    let stats = Stats {}
+    let batch: Vec<ch_format.Arc> = []
+    let slots = if order.len() == 0 { n } else { 0u64 }
+    let labels = Vec.filled<graph_csr.Label>(slots, graph_csr.empty_label())
+    let nodes = Vec.filled<u32>(slots, 0)
+    let keys = labels.slice_mut(0, slots)
+    let heap = nodes.slice_mut(0, slots)
+    for i in 0..slots {
+        let cost = priority_key(work, i.to_u32(), options, mut s)?
+        let _ = graph_csr.offer(mut keys, mut heap, i, 1, i.to_u32(), cost, ch_format.NO_ID)
+    }
+    let expected = reference(g, options.check_survivors)?
+    for i in 0..n {
+        let pivot = if order.len() == 0 {
+            choose(work, options, mut s, mut keys, mut heap, n - i)?
+        } else { order[i] }
+        batch.clear()
+        let _ = evaluate(work, pivot, options, mut s, mut stats, mut batch, false)?
+        contract(mut work, pivot, i.to_u32(), batch, mut stats)
+        if options.check_survivors { verify_active(work, expected)? }
+    }
+    Build { index: finish(move work, g.edges().len().to_u32())?, stats, options }
+}

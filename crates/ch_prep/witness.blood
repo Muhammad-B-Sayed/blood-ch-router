@@ -1,0 +1,139 @@
+namespace ch_prep
+
+// A node's settled labels arrive in increasing cost order. The least hop
+// count among them dominates later arrivals with at least that many hops.
+@derive(Copy)
+priv struct Seen {
+    epoch: u64 = 0
+    min_hops: u32 = std.u32.MAX
+    head: u64 = std.u64.MAX
+}
+
+// Index by (node, hops) via a short chain of labels for that node. Space
+// grows with labels actually reached, even with a very large hop limit.
+@derive(Copy)
+priv struct Label {
+    cost: u64
+    node: u32
+    hops: u32
+    next: u64
+    position: u64
+}
+
+priv struct Search {
+    seen: Vec<Seen>
+    epoch: u64 = 0
+    labels: Vec<Label> = []
+    heap: Vec<u64> = []
+    trace: bool = false
+    settled: Vec<u32> = []
+}
+
+priv fn scratch(n: u64) -> Search {
+    Search { seen: Vec.filled<Seen>(n, Seen {}) }
+}
+
+priv fn earlier(a: Label, b: Label) -> bool {
+    if a.cost != b.cost { return a.cost < b.cost }
+    if a.node != b.node { return a.node < b.node }
+    a.hops < b.hops
+}
+
+priv fn place(mut s: Search, pos: u64, id: u64) {
+    s.heap[pos] = id
+    s.labels[id].position = pos
+}
+
+// A decrease can succeed at capacity. A dominated label already in the
+// queue keeps its slot until popped.
+priv fn queue(mut s: Search, node: u32, hops: u32, cost: u64, cap: u32) -> bool {
+    let u = node.to_u64()
+    if s.seen[u].epoch != s.epoch { s.seen[u] = Seen { epoch: s.epoch } }
+    if s.seen[u].min_hops <= hops { return true }
+    let id = s.seen[u].head
+    while id != std.u64.MAX && s.labels[id].hops != hops { id = s.labels[id].next }
+    if id == std.u64.MAX {
+        if s.heap.len() >= cap.to_u64() { return false }
+        id = s.labels.len()
+        s.labels.push(Label { node, hops, cost, next: s.seen[u].head, position: s.heap.len() })
+        s.seen[u].head = id
+        s.heap.push(id)
+    } else {
+        if s.labels[id].cost <= cost { return true }
+        s.labels[id].cost = cost
+    }
+    let pos = s.labels[id].position
+    while pos > 0 {
+        let parent = (pos - 1) / 2
+        let other = s.heap[parent]
+        if !earlier(s.labels[id], s.labels[other]) { break }
+        place(mut s, pos, other)
+        pos = parent
+    }
+    place(mut s, pos, id)
+    true
+}
+
+priv fn pop_label(mut s: Search) -> Label {
+    let root = s.labels[s.heap[0]]
+    let tail = s.heap.pop() ?? 0u64
+    let size = s.heap.len()
+    if size == 0 { return root }
+    let pos: u64 = 0
+    while pos * 2 + 1 < size {
+        let child = pos * 2 + 1
+        if child + 1 < size && earlier(s.labels[s.heap[child+1]], s.labels[s.heap[child]]) {
+            child += 1
+        }
+        let other = s.heap[child]
+        if !earlier(s.labels[other], s.labels[tail]) { break }
+        place(mut s, pos, other)
+        pos = child
+    }
+    place(mut s, pos, tail)
+    root
+}
+
+priv fn witness(g: Work, candidate: ch_format.Arc, options: Options, mut s: Search, mut stats: Stats) -> bool {
+    stats.searches += 1
+    s.labels.clear()
+    s.heap.clear()
+    if s.epoch == std.u64.MAX {
+        for mark in mut s.seen { mark.epoch = 0 }
+        s.epoch = 0
+    }
+    s.epoch += 1
+    if !queue(mut s, candidate.from, 0, 0, options.max_pending) {
+        stats.storage_hits += 1
+        return false
+    }
+    let count: u32 = 0
+    while !s.heap.is_empty() {
+        let label = pop_label(mut s)
+        let u = label.node.to_u64()
+        if s.seen[u].min_hops <= label.hops { continue }
+        if count == options.max_settled {
+            stats.settlement_hits += 1
+            return false
+        }
+        count += 1
+        s.seen[u].min_hops = label.hops
+        if s.trace { s.settled.push(label.node) }
+        if label.node == candidate.to { return true }
+        if label.hops == options.max_hops {
+            stats.hop_hits += 1
+            continue
+        }
+        for id in g.outgoing[u] {
+            let arc = g.arcs[id.to_u64()]
+            if arc.to == candidate.mid || g.ranks[arc.to.to_u64()] != ch_format.NO_ID { continue }
+            let cost = graph_csr.add_distance(label.cost, arc.weight)
+            if cost > candidate.weight { continue }
+            if !queue(mut s, arc.to, label.hops + 1, cost, options.max_pending) {
+                stats.storage_hits += 1
+                return false
+            }
+        }
+    }
+    false
+}

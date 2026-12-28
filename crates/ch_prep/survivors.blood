@@ -1,0 +1,47 @@
+namespace ch_prep
+
+// Only requested for small verification builds. Compute the original rows
+// once, independently of the active graph and its shortcut representation.
+priv fn reference(g: graph_csr.CsrGraph, enabled: bool) -> Vec<u64> fails { Error } {
+    if !enabled { return [] }
+    let n = g.node_count().to_u64()
+    if n * n > std.i64.MAX.to_u64() / 8 { fail .Capacity }
+    let expected = Vec.with_capacity<u64>(n * n)
+    for i in 0..n {
+        let row = graph_csr.distances(g, i.to_u32()) catch { _ => fail .SurvivorMismatch }
+        for d in row { expected.push(d) }
+    }
+    move expected
+}
+
+// Floyd-Warshall on just the remaining rows. No witness limits apply.
+priv fn verify_active(g: Work, expected: [u64]) fails { Error } {
+    let n = g.ranks.len()
+    let active: Vec<u64> = []
+    for i in 0..n {
+        if g.ranks[i] == ch_format.NO_ID { active.push(i) }
+    }
+    let dist = Vec.filled<u64>(n * n, ch_format.INF_DIST)
+    for i in active {
+        dist[i*n+i] = 0
+        for id in g.outgoing[i] {
+            let e = g.arcs[id.to_u64()]
+            if g.ranks[e.to.to_u64()] == ch_format.NO_ID { dist[i*n + e.to.to_u64()] = e.weight }
+        }
+    }
+    for k in active {
+        for i in active {
+            let first = dist[i*n+k]
+            if first == ch_format.INF_DIST { continue }
+            for j in active {
+                let cost = graph_csr.add_distance(first, dist[k*n+j])
+                if cost < dist[i*n+j] { dist[i*n+j] = cost }
+            }
+        }
+    }
+    for i in active {
+        for j in active {
+            if dist[i*n+j] != expected[i*n+j] { fail .SurvivorMismatch }
+        }
+    }
+}

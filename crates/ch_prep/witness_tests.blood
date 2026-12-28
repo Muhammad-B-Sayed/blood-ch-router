@@ -1,0 +1,164 @@
+namespace ch_prep
+
+// Observe the actual first contraction. A later pivot can replace a
+// shortcut or hide an extra one without changing any shortest distance.
+priv struct First {
+    work: Work
+    stats: Stats
+    trace: Vec<u32>
+}
+
+priv fn first(n: u32, raw: [graph_csr.DirectedEdge], options: Options) -> First fails { graph_csr.Error, Error } {
+    let graph = graph_csr.build_csr(n, raw)?
+    let g = prepare(graph, options.count_limit, [])?
+    let s = scratch(n.to_u64())
+    s.trace = true
+    let stats = Stats {}
+    let batch: Vec<ch_format.Arc> = []
+    let _ = evaluate(g, 1, options, mut s, mut stats, mut batch, false)?
+    contract(mut g, 1, 0, batch, mut stats)
+    First { work: move g, stats, trace: move s.settled }
+}
+
+priv fn shortcut(u: u32, v: u32, weight: u64, mid: u32, left: u32, right: u32) -> ch_format.Arc {
+    ch_format.Arc { from: u, to: v, weight, mid, left, right }
+}
+
+test "equal witness at the last hop and settlement" {
+    let raw = [edge(0,1,1),edge(1,2,2),edge(0,3,1),edge(3,2,2),edge(0,4,1)]
+    let ok = first(5,raw,Options { max_hops: 2, max_settled: 4 })?
+    assert ok.trace == [0u32,3,4,2]
+    assert ok.stats == Stats { searches: 1 }
+    assert ok.work.arcs.len() == 5
+    let hop = first(5,raw,Options { max_hops: 1, max_settled: 4 })?
+    assert hop.stats == Stats { searches: 1, hop_hits: 2, shortcuts: 1 }
+    assert hop.trace == [0u32,3,4]
+    assert hop.work.arcs[5] == shortcut(0,2,3,1,0,3)
+    let stop = first(5,raw,Options { max_hops: 2, max_settled: 3 })?
+    assert stop.stats == Stats { searches: 1, settlement_hits: 1, shortcuts: 1 }
+    assert stop.trace == [0u32,3,4]
+    assert stop.work.arcs[5] == shortcut(0,2,3,1,0,3)
+}
+
+test "pending shortcuts cannot witness their own batch" {
+    let raw = [edge(0,1,1),edge(1,2,1),edge(1,3,2),edge(2,3,1)]
+    let r = first(4,raw,Options {})?
+    assert r.stats == Stats { searches: 2, shortcuts: 2 }
+    assert r.trace == [0u32,0]
+    assert r.work.arcs.len() == 6
+    assert r.work.arcs[4] == shortcut(0,2,2,1,0,1)
+    assert r.work.arcs[5] == shortcut(0,3,3,1,0,2)
+}
+
+test "a costlier arrival with hops left is eligible" {
+    let raw = [edge(0,1,2),edge(1,2,2),edge(0,3,1),edge(3,4,1),edge(0,4,3),edge(4,2,1)]
+    let r = first(5,raw,Options { max_hops: 2, max_settled: 5 })?
+    assert r.trace == [0u32,3,4,4,2]
+    assert r.stats == Stats { searches: 1, hop_hits: 1 }
+    assert r.work.arcs.len() == 6
+}
+
+test "dominated pop spends no settlement" {
+    let raw = [edge(0,1,1),edge(1,2,3),edge(0,3,1),edge(3,4,1),edge(0,4,1),edge(4,2,3)]
+    let r = first(5,raw,Options { max_hops: 2, max_settled: 4 })?
+    assert r.trace == [0u32,3,4,2]
+    assert r.stats == Stats { searches: 1 }
+    assert r.work.arcs.len() == 6
+}
+
+test "decrease a pending key at capacity" {
+    let raw = [edge(0,1,5),edge(1,5,7),edge(0,2,1),edge(0,3,2),edge(2,5,10),edge(3,4,2),edge(3,5,1)]
+    let r = first(6,raw,Options { max_hops: 2, max_settled: 4, max_pending: 2 })?
+    assert r.trace == [0u32,2,3,5]
+    assert r.stats == Stats { searches: 1 }
+    assert r.work.arcs.len() == 7
+}
+
+priv fn star(leaves: u32, weight: u32, options: Options) -> First fails { graph_csr.Error, Error } {
+    let raw: Vec<graph_csr.DirectedEdge> = [edge(0,1,1),edge(1,2,weight)]
+    for i in 0..leaves.to_u64() { raw.push(edge(0,i.to_u32()+3,1)) }
+    first(leaves+3,raw,options)?
+}
+
+test "hop cutoff adds the bypassed pair" {
+    let r = star(5,2,Options { max_hops: 0 })?
+    assert r.stats == Stats { searches: 1, hop_hits: 1, shortcuts: 1 }
+    assert r.trace == [0u32]
+    assert r.work.arcs[7] == shortcut(0,2,3,1,0,6)
+    let raw: Vec<graph_csr.DirectedEdge> = [edge(0,1,1),edge(1,2,9),edge(0,3,1)]
+    for u in 3u64..11 { raw.push(edge(u.to_u32(),u.to_u32()+1,1)) }
+    let chain = first(12,raw,Options {})?
+    assert chain.trace == [0u32,3,4,5,6,7,8,9,10]
+    assert chain.stats == Stats { searches: 1, hop_hits: 1, shortcuts: 1 }
+    assert chain.work.arcs[11] == shortcut(0,2,10,1,0,2)
+}
+
+test "settlement cutoff adds the bypassed pair" {
+    let r = star(5,2,Options { max_settled: 1 })?
+    assert r.stats == Stats { searches: 1, settlement_hits: 1, shortcuts: 1 }
+    assert r.trace == [0u32]
+    assert r.work.arcs[7] == shortcut(0,2,3,1,0,6)
+    let many = star(257,2,Options {})?
+    assert many.stats == Stats { searches: 1, settlement_hits: 1, shortcuts: 1 }
+    assert many.trace.len() == 256 && many.trace[255] == 257
+    assert many.work.arcs[259] == shortcut(0,2,3,1,0,258)
+}
+
+test "storage cutoff adds the bypassed pair" {
+    let cap = Options { max_pending: 256 }
+    let full = star(256,2,cap)?
+    assert full.stats == Stats { searches: 1, settlement_hits: 1, shortcuts: 1 }
+    assert full.work.arcs[258] == shortcut(0,2,3,1,0,257)
+    for n in [257u32,4096] {
+        let r = star(n,2,cap)?
+        assert r.stats == Stats { searches: 1, storage_hits: 1, shortcuts: 1 }
+        assert r.trace == [0u32]
+        assert r.work.arcs[n.to_u64()+2] == shortcut(0,2,3,1,0,n+1)
+    }
+    let empty = star(0,2,Options { max_pending: 0 })?
+    assert empty.stats == Stats { searches: 1, storage_hits: 1, shortcuts: 1 }
+    assert empty.trace.is_empty()
+    assert empty.work.arcs[2] == shortcut(0,2,3,1,0,1)
+}
+
+test "short budgets separate hop and settlement cutoffs" {
+    let raw = [edge(0,1,1),edge(1,2,4),edge(0,3,1),edge(3,4,1),edge(4,5,1),edge(5,6,1)]
+    for h in [2u32,3] {
+        let options = Options { max_hops: h, max_settled: 4 }
+        let path = first(7,raw,options)?
+        assert path.stats == Stats { searches: 1, hop_hits: 1, shortcuts: 1 }
+        assert path.trace.len() == h.to_u64()+1 && path.trace[h.to_u64()] == h+2
+        assert path.work.arcs[6] == shortcut(0,2,5,1,0,2)
+        let wide = star(5,4,options)?
+        assert wide.stats == Stats { searches: 1, settlement_hits: 1, shortcuts: 1 }
+        assert wide.trace == [0u32,3,4,5]
+        assert wide.work.arcs[7] == shortcut(0,2,5,1,0,6)
+    }
+}
+
+test "a queued dominated label still occupies a slot" {
+    // 4 at one hop settles before its two-hop label. Expansion first
+    // offers 5, then 6. Evicting the other 4 early would make both fit.
+    let raw = [edge(0,1,1),edge(1,2,8),edge(0,3,1),edge(0,4,2),
+        edge(3,4,3),edge(4,5,1),edge(4,6,1)]
+    let r = first(7,raw,Options { max_pending: 2 })?
+    assert r.trace == [0u32,3,4]
+    assert r.stats == Stats { searches: 1, storage_hits: 1, shortcuts: 1 }
+    assert r.work.arcs[7] == shortcut(0,2,9,1,0,3)
+}
+
+test "equal distance and node settle fewer hops first" {
+    let raw = [edge(0,1,2),edge(1,2,1),edge(0,3,1),edge(3,4,1),edge(0,4,2),edge(4,2,1)]
+    let r = first(5,raw,Options { max_hops: 2, max_settled: 4 })?
+    assert r.trace == [0u32,3,4,2]
+    assert r.stats == Stats { searches: 1 }
+    assert r.work.arcs.len() == 6
+}
+
+test "no settlement hit when only dominated keys remain" {
+    let raw = [edge(0,1,1),edge(1,2,3),edge(0,3,1),edge(3,4,1),edge(0,4,1)]
+    let r = first(5,raw,Options { max_settled: 3 })?
+    assert r.trace == [0u32,3,4]
+    assert r.stats == Stats { searches: 1, shortcuts: 1 }
+    assert r.work.arcs[5] == shortcut(0,2,4,1,0,3)
+}

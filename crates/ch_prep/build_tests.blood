@@ -1,0 +1,156 @@
+namespace ch_prep
+
+priv fn edge(u: u32, v: u32, w: u32) -> graph_csr.DirectedEdge {
+    graph_csr.DirectedEdge { from: u, to: v, weight: w }
+}
+
+test "maximum edges contract without narrowing" {
+    let g = graph_csr.build_csr(3, [edge(0,1,std.u32.MAX), edge(1,2,std.u32.MAX)])?
+    let result = build(g, Options { check_survivors: true }, [1u32,0,2])?
+    assert result.index.arcs[2].weight == 8589934590u64
+}
+
+test "forced order must be a full permutation" {
+    let empty = graph_csr.build_csr(0, [])?
+    let result = build(empty,Options {},[])?
+    assert result.index.forward_offsets == [0u32] && result.index.backward_offsets == [0u32]
+    assert (try build(empty,Options {},[0u32])) is .Err(.InvalidOrder)
+    let g = graph_csr.build_csr(3,[])?
+    assert (try build(g,Options {},[0u32,1])) is .Err(.InvalidOrder)
+    assert (try build(g,Options {},[0u32,1,2,3])) is .Err(.InvalidOrder)
+    assert (try build(g,Options {},[0u32,1,0])) is .Err(.InvalidOrder)
+    assert (try build(g,Options {},[0u32,1,3])) is .Err(.InvalidOrder)
+    assert build(g,Options {},[2u32,0,1])?.index.ranks == [1u32,2,0]
+    assert build(g,Options {},[])?.index.ranks == [0u32,1,2]
+}
+
+test "two way neighbors count once and raise depth" {
+    let r = first(2,[edge(0,1,1),edge(1,0,2)],Options {})?
+    assert r.work.priority[0].neighbors == 1
+    assert r.work.priority[0].depth == 1
+    assert r.stats == Stats {}
+}
+
+test "lazy rescoring and estimates do not count as contractions" {
+    let g = graph_csr.build_csr(3,[edge(0,1,1),edge(1,2,1)])?
+    // All initial scores are -1. After removing 0, node 1 scores 1
+    // and must yield to the queued key (-1,2).
+    let r = build(g,Options { check_survivors: true },[])?
+    assert r.index.ranks == [0u32,2,1]
+    assert r.stats == Stats { max_depth: 1 }
+    assert r.index.forward_ids == [0u32] && r.index.backward_ids == [1u32]
+    let fixed = build(g,Options { check_survivors: true },[1u32,0,2])?
+    assert fixed.stats == Stats { searches: 1, shortcuts: 1, max_depth: 2 }
+    assert fixed.index.arcs[2] == shortcut(0,2,2,1,0,1)
+}
+
+test "score handles high degree and rejects overflow" {
+    let max = std.u32.MAX.to_u64()
+    let large = Priority { neighbors: std.u32.MAX - 1, depth: 1 }
+    assert score(0,2*max,large)? == -4294967295i64
+    assert score(5000000000,0,large)? == 9294967295i64
+    assert score(std.i64.MAX.to_u64()+1,1,Priority {})? == std.i64.MAX
+    assert (try score(max*max,0,large)) is .Err(.Capacity)
+}
+
+test "pivot cannot witness its own shortcut" {
+    let r = first(3,[edge(0,1,1),edge(1,2,2)],Options {})?
+    assert r.trace == [0u32]
+    assert r.stats == Stats { searches: 1, shortcuts: 1 }
+    assert r.work.arcs[2] == shortcut(0,2,3,1,0,1)
+}
+
+test "retired diamond branch cannot witness again" {
+    let raw = [edge(0,1,1),edge(1,3,1),edge(0,2,1),edge(2,3,1)]
+    let r = first(4,raw,Options {})?
+    assert r.stats == Stats { searches: 1 }
+    assert r.trace == [0u32,2,3]
+    assert r.work.arcs.len() == 4
+    let g = graph_csr.build_csr(4,raw)?
+    let b = build(g,Options {},[1u32,2,0,3])?
+    assert b.stats.searches == 2 && b.stats.shortcuts == 1
+    assert b.index.arcs.len() == 5
+    assert b.index.arcs[4] == shortcut(0,3,2,2,1,3)
+    assert b.index.forward_ids == [4u32,2,3] && b.index.backward_ids == [0u32,1]
+}
+
+test "dominated and tied candidates spend no slot" {
+    for weight in [2u32,3] {
+        let raw = [edge(0,1,1),edge(1,2,2),edge(0,2,weight)]
+        let g = graph_csr.build_csr(3,raw)?
+        let b = build(g,Options { max_hops: 0, max_settled: 0, count_limit: 4 },[1u32,0,2])?
+        assert b.index.arcs.len() == 3 && b.index.arcs[1].weight == weight.to_u64()
+        assert b.index.forward_ids == [1u32,2]
+        assert b.stats.searches == 0 && b.stats.shortcuts == 0
+        assert (try build(g,Options { count_limit: 3 },[])) is .Err(.Capacity)
+    }
+}
+
+test "original replacement costs a record but no new pair" {
+    let g = graph_csr.build_csr(3,[edge(0,1,1),edge(1,2,1),edge(0,2,5)])?
+    let work = prepare(g,4,[])?
+    let s = scratch(3)
+    let stats = Stats {}
+    let batch: Vec<ch_format.Arc> = []
+    assert evaluate(work,1,Options {},mut s,mut stats,mut batch,true)? == -2i64
+    assert batch.is_empty()
+    let order = [1u32,0,2]
+    assert (try build(g,Options { count_limit: 4 },order)) is .Err(.Capacity)
+    let r = build(g,Options { count_limit: 5, check_survivors: true },order)?
+    assert r.index.arcs.len() == 4 && r.index.arcs[1].weight == 5
+    assert r.index.arcs[3] == shortcut(0,2,2,1,0,2)
+    assert r.index.forward_ids == [3u32,2] && r.index.backward_ids == [0u32]
+    assert r.stats.shortcuts == 1
+}
+
+test "shortcut replacement keeps both immutable records" {
+    let raw = [edge(0,1,5),edge(1,3,5),edge(0,2,1),edge(2,3,1)]
+    let g = graph_csr.build_csr(4,raw)?
+    let order = [1u32,2,0,3]
+    let small = Options { max_hops: 0, max_settled: 0, count_limit: 6, check_survivors: true }
+    assert (try build(g,small,order)) is .Err(.Capacity)
+    let r = build(g,Options { count_limit: 7, ..small },order)?
+    assert r.stats == Stats { searches: 2, settlement_hits: 2, shortcuts: 2, max_depth: 2 }
+    assert r.index.arcs.len() == 6
+    assert r.index.arcs[4] == shortcut(0,3,10,1,0,2)
+    assert r.index.arcs[5] == shortcut(0,3,2,2,1,3)
+    assert r.index.forward_ids == [5u32,2,3] && r.index.backward_ids == [0u32,1]
+    let default_build = build(g,Options { check_survivors: true },order)?
+    assert default_build.stats.shortcuts == 1
+    assert default_build.index.arcs.len() == 5
+    assert default_build.index.arcs[4] == shortcut(0,3,2,2,1,3)
+}
+
+test "nested replacement preserves its shortcut child" {
+    let raw = [edge(0,1,1),edge(1,2,5),edge(1,3,1),edge(3,2,1)]
+    let start = first(4,raw,Options {})?
+    assert start.stats == Stats { searches: 2, shortcuts: 2 }
+    assert start.work.arcs[4] == shortcut(0,2,6,1,0,1)
+    assert start.work.arcs[5] == shortcut(0,3,2,1,0,2)
+    let g = graph_csr.build_csr(4,raw)?
+    let order = [1u32,3,0,2]
+    assert (try build(g,Options { count_limit: 7 },order)) is .Err(.Capacity)
+    let r = build(g,Options { count_limit: 8, check_survivors: true },order)?
+    assert r.index.arcs.len() == 7 && r.stats.shortcuts == 3
+    assert r.index.arcs[4] == start.work.arcs[4] && r.index.arcs[5] == start.work.arcs[5]
+    assert r.index.arcs[6] == shortcut(0,2,3,3,5,3)
+    assert r.index.forward_ids == [6u32,1,2,3] && r.index.backward_ids == [0u32,5]
+}
+
+test "survivor check detects a missing shortcut" {
+    let g = graph_csr.build_csr(3,[edge(0,1,2),edge(1,2,4)])?
+    let work = prepare(g,std.u32.MAX,[])?
+    let stats = Stats {}
+    contract(mut work,1,0,[],mut stats)
+    let expected = reference(g,true)?
+    assert (try verify_active(work,expected)) is .Err(.SurvivorMismatch)
+}
+
+test "an earlier shortcut between survivors is a legal witness" {
+    let raw = [edge(0,1,1),edge(1,3,1),edge(0,2,1),edge(2,4,2),edge(3,4,1)]
+    let g = graph_csr.build_csr(5,raw)?
+    let r = build(g,Options { check_survivors: true },[1u32,2,0,3,4])?
+    assert r.stats.searches == 2 && r.stats.shortcuts == 1
+    assert r.index.arcs.len() == 6 && r.index.arcs[5] == shortcut(0,3,2,1,0,2)
+    assert r.index.forward_ids == [5u32,2,3,4]
+}

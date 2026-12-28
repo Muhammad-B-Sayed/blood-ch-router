@@ -2,7 +2,7 @@ Package {
     name: "cli"
     version: "0.1.0"
     entry: "cli.main"
-    caps: [.Stdio, .Fs, .Clock]
+    caps: [.Stdio, .Fs, .Clock, .Env]
     deps: [
         Dep { name: "ch_format", caps: [] }
         Dep { name: "graph_csr", caps: [] }

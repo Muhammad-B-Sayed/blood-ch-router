@@ -1,0 +1,85 @@
+namespace wasm_kernel
+
+priv fn file_status(e: ch_format.FileError) -> u32 {
+    match e {
+        .Header => 20
+        .Version => 21
+        .Flags => 22
+        .Size => 23
+        .Offset => 24
+        .Padding => 25
+        .Budget => 26
+        .Checksum => 27
+        .Identity => 28
+        .Coordinates => 29
+        .Permutation => 30
+        .Original => 31
+        .Shortcut => 32
+        .Weight => 33
+        .Row => 34
+        .Target => 35
+        .Entry => 36
+        .Missing => 37
+        .Replacement => 38
+    }
+}
+
+@export("ch_checksums")
+pub fn ch_checksums(input: [u8], mut out: [u8]) -> u32 {
+    if out.len() != 36 { return CAPACITY }
+    let hash = std.crypto.sha256(input)
+    for i in 0..32u64 { out[i] = hash[i] }
+    std.bytes.store_u32_le_slice(mut out,32,std.hash.crc32(input))
+    OK
+}
+
+/// No query handle is published unless the file and any attached CO01
+/// were validated together. A bare index can still be used without a map.
+@export("ch_validate_packed")
+pub fn ch_validate_packed(data: [u8], coordinates: [u8], expected: [u8], file_limit: u32, work_limit: u32) -> u32 {
+    let limits = ch_format.Limits { file_bytes: file_limit.to_u64(), workspace_bytes: work_limit.to_u64() }
+    let result = try ch_format.load_packed(data,expected,limits)
+    match result {
+        .Err(e) => file_status(e)
+        .Ok(g) => {
+            if coordinates.len() != 0 {
+                if (try ch_format.validate_coordinates(g,coordinates)) is .Err(e) { return file_status(e) }
+            }
+            OK
+        }
+    }
+}
+
+/// Only the host may rebind an immutable index after ch_validate_packed.
+/// Use fixed disjoint, zero-initialized scratch and one query at a time.
+/// Flags are bit 0 for stalling, bit 1 for distance only.
+@export("ch_route_packed")
+pub fn ch_route_packed(data: [u8], src: u32, dst: u32, flags: u32,
+    mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],
+    mut f_heap: [u32], mut b_heap: [u32], mut chain: [u32], mut stack: [u32],
+    mut emitted: [u32], mut epoch: [u32], mut nodes: [u32], mut edges: [u32], mut header: [u64]) -> u32 {
+    for i in 0..std.num.min(4u64,header.len()) { header[i] = 0 }
+    if header.len() < 4 { return CAPACITY }
+    header[0] = ch_format.INF_DIST
+    header[1] = ch_format.NO_ID.to_u64()
+    if flags > 3 { return file_status(ch_format.FileError.Flags) }
+    let mode = ch_query.Mode {
+        stall: (flags & 1) != 0
+        limits: ch_query.Options { distance_only: (flags & 2) != 0 }
+    }
+    let stats = ch_query.Work {}
+    let .Ok(g) = try ch_format.rebind_validated(data) else { return BAD_INDEX }
+    let result = try ch_query.run_packed(g,src,dst,mut forward,mut backward,mut f_heap,mut b_heap,
+        mut chain,mut stack,mut emitted,mut epoch,mut nodes,mut edges,mode,mut stats)
+    match result {
+        .Err(e) => status(e)
+        .Ok(a) => {
+            if a.distance == ch_format.INF_DIST { return UNREACHABLE }
+            header[0] = a.distance
+            header[1] = a.meeting.to_u64()
+            header[2] = a.node_count.to_u64()
+            header[3] = a.edge_count.to_u64()
+            OK
+        }
+    }
+}

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Independent of timings. Run directly from a normal shell.
+set -eu
+cd "$(dirname "$0")/.."
+gate="$(pwd)/../_coord/gate.py"
+python3 "$gate" status
+if [ "$#" = 0 ]; then set -- NY BAY directed; fi
+python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+  mkdir -p build
+  blood --frozen build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+'
+for region in "$@"; do
+  case "$region" in NY|BAY|directed) ;; *) echo "unknown region" >&2; exit 2;; esac
+  python3 "$gate" status
+  python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+    python3 tools/regions.py "$1"
+    python3 tests/packed/rank_fixture.py "$1"
+    export ROUTER_REGION="$PWD/build/regions/$1" BLOOD_NO_VERDICT_CACHE=1
+    rm -f "$ROUTER_REGION/final.answers" "$ROUTER_REGION/rank.answers"
+    blood --frozen test --engine native --release -k "regional packed and typed routes"
+    node tools/check_region.mjs "$1"
+  ' run "$region"
+done

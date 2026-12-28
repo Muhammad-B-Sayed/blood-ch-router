@@ -28,5 +28,6 @@ exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
   python3 tools/check_boundaries.py
   blood --frozen build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
   node tools/check_kernel.mjs
+  tools/verify_packed
   tools/check_alloc_control
 '

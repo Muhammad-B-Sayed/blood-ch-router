@@ -1,0 +1,30 @@
+namespace ch_format
+
+/// Both searches unpack external IDs. Their parent arrays differ only in
+/// how a node maps to a slot. Blood specializes each call at compile time.
+pub trait Records {
+    fn nodes(g: Self) -> u64
+    fn arcs(g: Self) -> u64
+    fn originals(g: Self) -> u32
+    fn edge(g: Self, id: u32) -> Arc
+    fn level(g: Self, u: u32) -> u32
+    fn slot(g: Self, u: u32) -> u64
+}
+
+impl Records for IndexView {
+    fn nodes(g: IndexView) -> u64 { g.ranks.len() }
+    fn arcs(g: IndexView) -> u64 { g.arcs.len() }
+    fn originals(g: IndexView) -> u32 { g.original_count }
+    fn edge(g: IndexView, id: u32) -> Arc { g.arcs[id.to_u64()] }
+    fn level(g: IndexView, u: u32) -> u32 { g.ranks[u.to_u64()] }
+    fn slot(g: IndexView, u: u32) -> u64 { u.to_u64() }
+}
+
+impl Records for Packed {
+    fn nodes(g: Packed) -> u64 { g.node_count() }
+    fn arcs(g: Packed) -> u64 { g.arc_count() }
+    fn originals(g: Packed) -> u32 { g.original_count().to_u32() }
+    fn edge(g: Packed, id: u32) -> Arc { g.arc(id) }
+    fn level(g: Packed, u: u32) -> u32 { g.rank(u) }
+    fn slot(g: Packed, u: u32) -> u64 { g.rank(u).to_u64() }
+}

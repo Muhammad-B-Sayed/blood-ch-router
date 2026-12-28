@@ -1,0 +1,225 @@
+namespace cli
+
+@budget(max_heap_allocs: 0)
+priv fn allocated_check(g: ch_format.Packed, mut s: ch_query.Scratch, from: u32, to: u32,
+    mode: ch_query.Mode, mut work: ch_query.Work) -> ch_query.Answer fails { ch_query.Error } {
+    ch_query.query_counted(g,mut s,from,to,mode,mut work)?
+}
+
+priv fn fixture_bytes(n: u32, edges: [graph_csr.DirectedEdge], order: [u32],
+    coords: [u8], options: ch_prep.PackOptions) -> ch_prep.Bundle fails { graph_csr.Error, ch_prep.Error, ch_format.FileError } {
+    let g = graph_csr.build_csr(n,edges)?
+    let b = ch_prep.build(g,ch_prep.Options {},order)?
+    ch_prep.pack(b.index.view_of(),coords,options)?
+}
+
+priv fn golden(name: str, n: u32, edges: [graph_csr.DirectedEdge], order: [u32], size: u64)
+    needs { std.test.Asserts, std.sys.Env, std.sys.Fs }
+    fails { graph_csr.Error, ch_prep.Error, ch_format.FileError, std.sys.IoError } {
+    let coords: Vec<u8> = []
+    for with_map in [false,true] {
+        if with_map {
+            for i in 0..n.to_u64() {
+                coords.push_u32_le(4220967296u32+i.to_u32())
+                coords.push_u32_le(40900000u32-i.to_u32())
+            }
+        }
+        let b = fixture_bytes(n,edges,order,coords,ch_prep.PackOptions { coordinates: with_map })?
+        assert b.index.len() == size
+        let limits = ch_format.Limits { file_bytes: size, workspace_bytes: 4*std.bytes.load_u32_le(b.index,20).to_u64() }
+        let g = ch_format.load_packed(b.index,[],limits)?
+        assert g.node_count() == n.to_u64()
+        if with_map { ch_format.validate_coordinates(g,b.coordinates)? }
+        else { assert (try ch_format.validate_coordinates(g,b.coordinates)) is .Err(.Coordinates) }
+        let small = ch_format.Limits { file_bytes: size-1 }
+        assert (try ch_format.load_packed(b.index,[],small)) is .Err(.Budget)
+        if limits.workspace_bytes > 0 {
+            let short = ch_format.Limits { workspace_bytes: limits.workspace_bytes-1 }
+            assert (try ch_format.load_packed(b.index,[],short)) is .Err(.Budget)
+        }
+        assert (try ch_format.load_packed(b.index,[0u8],limits)) is .Err(.Identity)
+        if std.sys.Env.var("ROUTER_GOLDEN") is .Some(dir) {
+            let file = if with_map { "$name.ch01" } else { "$name-bare.ch01" }
+            std.sys.Fs.write(std.path.join(dir,file),b.index)?
+            if with_map { std.sys.Fs.write(std.path.join(dir,"$name.co01"),b.coordinates)? }
+        }
+    }
+}
+
+test "packed golden file exports" {
+    provide { std.sys.Host } {
+        golden("empty",0,[],[],208)?
+        golden("singleton",1,[],[0u32],224)?
+        golden("arc",2,[arc(0,1,7)],[0u32,1],272)?
+        golden("replacement",3,[arc(0,1,1),arc(0,2,5),arc(1,2,1)],[1u32,0,2],376)?
+        golden("chain",4,[arc(0,1,std.u32.MAX),arc(1,2,std.u32.MAX),arc(2,3,1)],[1u32,2,0,3],456)?
+    }
+}
+
+test "packed checksums units and identity" {
+    assert std.hash.crc32([49u8,50,51,52,53,54,55,56,57]) == 0xcbf43926u32
+    let edges = [arc(0,1,7)]
+    let a = fixture_bytes(2,edges,[0u32,1],[],ch_prep.PackOptions {})?
+    let b = fixture_bytes(2,edges,[1u32,0],[],ch_prep.PackOptions {})?
+    let c = fixture_bytes(2,edges,[0u32,1],[],ch_prep.PackOptions { milliseconds: 100 })?
+    let first = ch_format.load_packed(a.index,[],ch_format.Limits {})?
+    let other = ch_format.load_packed(b.index,first.identity(),ch_format.Limits {})?
+    assert other.identity().eq(first.identity()) && a.index != b.index
+    assert (try ch_format.load_packed(c.index,first.identity(),ch_format.Limits {})) is .Err(.Identity)
+    let changed = ch_format.load_packed(c.index,[],ch_format.Limits {})?
+    assert changed.milliseconds() == 100
+}
+
+priv fn route_case(edges: [graph_csr.DirectedEdge], order: [u32], route: [u32],
+    weight: u64, meeting: u32) needs { std.test.Asserts } fails { graph_csr.Error, ch_prep.Error, ch_format.FileError, ch_query.Error } {
+    let bytes = fixture_bytes(order.len().to_u32(),edges,order,[],ch_prep.PackOptions {})?
+    let g = ch_format.load_packed(bytes.index,[],ch_format.Limits {})?
+    let s = ch_query.Scratch.new(order.len().to_u32())
+    let stats = ch_query.Work {}
+    for stall in [false,true] {
+        for seed in 0..32u64 {
+            let mode = ch_query.Mode { stall, diagnostic: true, limits: ch_query.Options { side_seed: seed } }
+            let a = allocated_check(g,mut s,route[0],route[route.len()-1],mode,mut stats)?
+            assert a.distance == weight && s.nodes().eq(route)
+            if seed == 0 { across_wrap(g,route[0],route[route.len()-1],mode,a,s)? }
+            if meeting != std.u32.MAX { assert a.meeting == meeting }
+        }
+    }
+}
+
+test "packed heap uses external ties" {
+    route_case([arc(0,1,1),arc(0,2,1),arc(1,3,1),arc(2,3,1)],[0u32,2,1,3],[0u32,1,3],2,3)?
+}
+
+test "packed meeting uses external ties" {
+    route_case([arc(0,2,1),arc(1,0,1),arc(1,2,2)],[2u32,1,0],[1u32,0,2],2,0)?
+}
+
+test "packed stalls use strict improvement" {
+    route_case([arc(0,2,2),arc(0,3,1),arc(2,1,4),arc(3,2,1)],[0u32,2,1,3],[0u32,2,1],6,std.u32.MAX)?
+    route_case([arc(0,2,4),arc(2,1,3),arc(2,3,2),arc(3,1,1)],[1u32,2,0,3],[0u32,2,1],7,std.u32.MAX)?
+}
+
+test "packed stalls use opposite rows" {
+    route_case([arc(1,0,3),arc(1,2,1),arc(3,1,3),arc(3,2,1)],[3u32,1,2,0],[3u32,1,0],6,std.u32.MAX)?
+    route_case([arc(1,0,1),arc(1,2,1),arc(2,0,4),arc(3,2,1)],[0u32,2,1,3],[3u32,2,0],5,std.u32.MAX)?
+}
+
+test "packed positive directed stalls and recovery" {
+    let s = ch_query.Scratch.new(5)
+    for reverse in [false,true] {
+        for direct_cost in [5u32,2u32] {
+            let forward = [arc(0,1,direct_cost),arc(0,2,1),arc(2,1,1),arc(1,3,8)]
+            let raw: Vec<graph_csr.DirectedEdge> = []
+            for e in forward {
+                if reverse { raw.push(arc(e.to,e.from,e.weight)) } else { raw.push(e) }
+            }
+            let b = fixture_bytes(4,raw,[0u32,1,2,3],[],ch_prep.PackOptions {})?
+            let g = ch_format.load_packed(b.index,[],ch_format.Limits {})?
+            let src = if reverse {3u32} else {0u32}
+            let dst = 3u32-src
+            for stall in [false,true] {
+                let work = ch_query.Work {}
+                let mode = ch_query.Mode { stall, diagnostic: true }
+                let a = allocated_check(g,mut s,src,dst,mode,mut work)?
+                assert a.distance == 10
+                across_wrap(g,src,dst,mode,a,s)?
+                let expected = if stall && direct_cost == 5 {1u64} else {0u64}
+                if reverse {
+                    assert work.backward_stalls == expected && work.forward_stalls == 0
+                } else {
+                    assert work.forward_stalls == expected && work.backward_stalls == 0
+                }
+                let cost_only = ch_query.Mode { stall, limits: ch_query.Options { distance_only: true } }
+                assert allocated_check(g,mut s,src,dst,cost_only,mut work)?.distance == 10
+                assert s.nodes().len() == 0 && s.edges().len() == 0
+                assert allocated_check(g,mut s,dst,src,mode,mut work)?.distance == std.u64.MAX
+                assert (try allocated_check(g,mut s,4,4,mode,mut work)) is .Err(.InvalidNode)
+                assert s.nodes().len() == 0 && s.edges().len() == 0
+                let cap = ch_query.Mode { stall, limits: ch_query.Options { max_visits: 1 } }
+                assert (try allocated_check(g,mut s,src,dst,cap,mut work)) is .Err(.VisitLimit)
+                assert s.nodes().len() == 0 && s.edges().len() == 0
+                assert allocated_check(g,mut s,src,src,mode,mut work)?.distance == 0
+                assert s.nodes().eq([src])
+            }
+        }
+    }
+}
+
+// Enter through the sliced kernel as a host would. Start with deliberately
+// stale epoch-one labels, including one outside the current index.
+@budget(max_heap_allocs: 0)
+priv fn wrapped_query(g: ch_format.Packed, a: u32, b: u32, mode: ch_query.Mode,
+    mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],
+    mut fq: [u32], mut bq: [u32], mut chain: [u32], mut stack: [u32],
+    mut emitted: [u32], mut epoch: [u32], mut nodes: [u32], mut edges: [u32]) -> ch_query.Answer fails { ch_query.Error } {
+    let counters = ch_query.Work {}
+    ch_query.run_packed(g,a,b,mut forward,mut backward,mut fq,mut bq,mut chain,mut stack,
+        mut emitted,mut epoch,mut nodes,mut edges,mode,mut counters)?
+}
+
+priv fn across_wrap(g: ch_format.Packed, a: u32, b: u32, mode: ch_query.Mode,
+    expected: ch_query.Answer, s: ch_query.Scratch) needs { std.test.Asserts } fails { ch_query.Error } {
+    let f = Vec.filled<graph_csr.Label>(5,graph_csr.empty_label())
+    let back = Vec.filled<graph_csr.Label>(5,graph_csr.empty_label())
+    for i in 0..5u64 {
+        f[i].epoch = 1
+        back[i].epoch = 1
+        f[i].distance = 0
+        back[i].distance = 0
+    }
+    let fq = Vec.filled<u32>(5,3)
+    let bq = Vec.filled<u32>(5,3)
+    let chain = Vec.filled<u32>(5,0)
+    let stack = Vec.filled<u32>(5,0)
+    let emitted = Vec.filled<u32>(5,1)
+    let epoch = Vec.filled<u32>(1,std.u32.MAX)
+    let nodes = Vec.filled<u32>(5,0)
+    let edges = Vec.filled<u32>(5,0)
+    let result = wrapped_query(g,a,b,mode,
+        mut f.slice_mut(0,5),mut back.slice_mut(0,5),mut fq.slice_mut(0,5),mut bq.slice_mut(0,5),
+        mut chain.slice_mut(0,5),mut stack.slice_mut(0,5),mut emitted.slice_mut(0,5),mut epoch.slice_mut(0,1),
+        mut nodes.slice_mut(0,5),mut edges.slice_mut(0,5))?
+    assert epoch[0] == 1 && f[4].epoch == 0 && back[4].epoch == 0 && emitted[4] == 0
+    assert result == expected
+    same_ids(nodes[0..result.node_count.to_u64()],s.nodes())
+    same_ids(edges[0..result.edge_count.to_u64()],s.edges())
+}
+
+test "packed integrity failures have distinct causes" {
+    let order = [1u32,0,2]
+    let edges = [arc(0,1,1),arc(0,2,5),arc(1,2,1)]
+    let coords = Vec.filled<u8>(24,0)
+    let b = fixture_bytes(3,edges,order,coords,ch_prep.PackOptions { coordinates: true })?
+    let limits = ch_format.Limits {}
+    let g = ch_format.load_packed(b.index,[],limits)?
+    let different = fixture_bytes(3,edges,order,coords,ch_prep.PackOptions { coordinates: true, milliseconds: 1 })?
+    assert (try ch_format.validate_coordinates(g,different.coordinates)) is .Err(.Identity)
+    let corrupt = b.index.clone()
+    corrupt[104] ^= 1
+    assert (try ch_format.load_packed(corrupt,[],limits)) is .Err(.Checksum)
+    let old = b.index.clone()
+    old.put_u32_le(276,1)
+    old.put_u64_le(280,5)
+    let crc = ch_format.checksum(old)
+    old.put_u32_le(168,crc)
+    assert (try ch_format.load_packed(old,[],limits)) is .Err(.Missing)
+    let wrong = b.index.clone()
+    wrong.put_u64_le(280,7)
+    let repaired = ch_format.checksum(wrong)
+    wrong.put_u32_le(168,repaired)
+    assert (try ch_format.load_packed(wrong,[],limits)) is .Err(.Weight)
+}
+
+test "packed stall ignores a prior source" {
+    // Node 2 can reach 1 cheaply but is unreachable from 3. Reusing
+    // its old zero label would incorrectly cut off the only way to 0.
+    let b = fixture_bytes(4,[arc(3,1,3),arc(2,1,1),arc(1,0,3)],[3u32,1,2,0],[],ch_prep.PackOptions {})?
+    let g = ch_format.load_packed(b.index,[],ch_format.Limits {})?
+    let s = ch_query.Scratch.new(4)
+    let w = ch_query.Work {}
+    let mode = ch_query.Mode { diagnostic: true }
+    assert allocated_check(g,mut s,2,1,mode,mut w)?.distance == 1
+    assert allocated_check(g,mut s,3,0,mode,mut w)?.distance == 6
+    assert s.nodes().eq([3u32,1,0])
+}

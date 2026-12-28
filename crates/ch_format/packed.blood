@@ -1,0 +1,174 @@
+namespace ch_format
+
+@derive(Copy, Eq, Show)
+pub enum FileError {
+    Header, Version, Flags, Size, Offset, Padding, Budget, Checksum, Identity, Coordinates,
+    Permutation, Original, Shortcut, Weight, Row, Target, Entry, Missing, Replacement
+}
+
+@derive(Copy)
+pub struct Limits {
+    pub file_bytes: u64 = 4294967295
+    pub workspace_bytes: u64 = 4294967295
+}
+
+pub struct Layout {
+    pub n: u64
+    pub originals: u64
+    pub count: u64
+    pub starts: [u64; 8]
+    pub size: u64
+}
+
+/// Compute all addresses from counts, never by adding to an untrusted offset.
+/// Even the sum of eight maximum u32 lengths times 32 fits in u64.
+pub fn layout(nodes: u32, originals: u32, count: u32, forward: u32, backward: u32) -> Layout fails { FileError } {
+    let n = nodes.to_u64()
+    let a = count.to_u64()
+    let m = originals.to_u64()
+    if nodes == NO_ID || count == NO_ID || m > a || forward.to_u64()+backward.to_u64() > a ||
+        (nodes == 0 && count != 0) { fail .Size }
+    let pos: u64 = 192
+    let sizes = [4*n, 4*n, 4*(n+1), 4*(n+1), 16*forward.to_u64(), 16*backward.to_u64(), 12*m, 32*(a-m)]
+    let starts = [0u64; 8]
+    for i in 0..8u64 {
+        pos = ((pos+7)/8)*8
+        starts[i] = pos
+        pos += sizes[i]
+    }
+    Layout { n, originals: m, count: a, starts, size: pos }
+}
+
+pub struct Packed {
+    priv bytes: [u8]
+    priv info: Layout
+}
+
+pub fn Packed.node_count(g: Packed) -> u64 { g.info.n }
+pub fn Packed.arc_count(g: Packed) -> u64 { g.info.count }
+pub fn Packed.original_count(g: Packed) -> u64 { g.info.originals }
+pub fn Packed.milliseconds(g: Packed) -> u32 { std.bytes.load_u32_le(g.bytes,172) }
+pub fn Packed.identity(g: Packed) -> [u8] { g.bytes[104..136] }
+
+pub fn Packed.rank(g: Packed, u: u32) -> u32 {
+    std.bytes.load_u32_le(g.bytes, g.info.starts[0] + 4*u.to_u64())
+}
+
+pub fn Packed.external(g: Packed, rank: u32) -> u32 {
+    std.bytes.load_u32_le(g.bytes, g.info.starts[1] + 4*rank.to_u64())
+}
+
+priv fn offset(g: Packed, r: u64, reverse: bool) -> u64 {
+    let base = if reverse { g.info.starts[3] } else { g.info.starts[2] }
+    std.bytes.load_u32_le(g.bytes,base+4*r).to_u64()
+}
+
+/// A contiguous range of 16-byte entries. Pass a rank, not an external ID.
+pub fn Packed.row(g: Packed, r: u32, reverse: bool) -> [u8] {
+    let base = if reverse { g.info.starts[5] } else { g.info.starts[4] }
+    let i = r.to_u64()
+    g.bytes[base+16*offset(g,i,reverse)..base+16*offset(g,i+1,reverse)]
+}
+
+pub fn Packed.arc(g: Packed, id: u32) -> Arc {
+    let i = id.to_u64()
+    let d = g.bytes
+    if i < g.info.originals {
+        let p = g.info.starts[6]+12*i
+        return Arc {
+            from: std.bytes.load_u32_le(d,p), to: std.bytes.load_u32_le(d,p+4)
+            weight: std.bytes.load_u32_le(d,p+8).to_u64(), mid: NO_ID, left: NO_ID, right: NO_ID
+        }
+    }
+    let p = g.info.starts[7]+32*(i-g.info.originals)
+    Arc {
+        weight: std.bytes.load_u64_le(d,p), from: std.bytes.load_u32_le(d,p+8)
+        to: std.bytes.load_u32_le(d,p+12), mid: std.bytes.load_u32_le(d,p+16)
+        left: std.bytes.load_u32_le(d,p+20), right: std.bytes.load_u32_le(d,p+24)
+    }
+}
+
+/// Input has already passed the fixed-size and section-size checks.
+pub fn checksum(data: [u8]) -> u32 {
+    let a = std.hash.crc32(data[0..168])
+    let b = std.hash.crc32_from(a,[0u8,0,0,0])
+    std.hash.crc32_from(b,data[172..data.len()])
+}
+
+pub fn bundle_digest(data: [u8], info: Layout) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update([67u8,72,48,49,68,65,84,65])
+    h.update(data[12..20])
+    h.update(data[8..12])
+    h.update(data[172..176])
+    h.update(data[136..168])
+    let start = info.starts[6]
+    h.update(data[start..start+12*info.originals])
+    h.finish()
+}
+
+priv fn zero(data: [u8]) -> bool {
+    for b in data { if b != 0 { return false } }
+    true
+}
+
+/// A header can be read separately before reserving space for the full file.
+pub fn inspect(data: [u8], actual: u64, limits: Limits) -> Layout fails { FileError } {
+    if data.len() < 192 || !data[0..4].eq([67u8,72,48,49]) { fail .Header }
+    if std.bytes.load_u16_le(data,4) != 1 || std.bytes.load_u16_le(data,6) != 192 { fail .Version }
+    let flags = std.bytes.load_u32_le(data,8)
+    if flags > 1 || (flags == 0 && !zero(data[136..168])) { fail .Flags }
+    let info = layout(std.bytes.load_u32_le(data,12), std.bytes.load_u32_le(data,16),
+        std.bytes.load_u32_le(data,20),std.bytes.load_u32_le(data,24),std.bytes.load_u32_le(data,28))?
+    if info.size != actual || std.bytes.load_u64_le(data,32) != actual { fail .Size }
+    for i in 0..8u64 {
+        if std.bytes.load_u64_le(data,40+8*i) != info.starts[i] { fail .Offset }
+    }
+    if actual > limits.file_bytes || 4*info.count > limits.workspace_bytes { fail .Budget }
+    info
+}
+
+/// For the Wasm host only. Rebind the exact immutable region that passed
+/// load_packed. The host never passes arbitrary bytes to a query.
+pub fn rebind_validated(data: [u8]) -> Packed fails { FileError } {
+    Packed { bytes: data, info: inspect(data,data.len(),Limits {})? }
+}
+
+pub fn load_packed(data: [u8], expected: [u8], limits: Limits) -> Packed fails { FileError } {
+    let info = inspect(data,data.len(),limits)?
+    if checksum(data) != std.bytes.load_u32_le(data,168) { fail .Checksum }
+    if !zero(data[176..192]) { fail .Padding }
+    for i in 0..4u64 {
+        let end = info.starts[i]+4*(info.n + (if i < 2 {0u64} else {1u64}))
+        if !zero(data[end..info.starts[i+1]]) { fail .Padding }
+    }
+    if !zero(data[info.starts[6]+12*info.originals..info.starts[7]]) { fail .Padding }
+    if !data[104..136].eq(bundle_digest(data,info)) ||
+        (expected.len() != 0 && !data[104..136].eq(expected)) { fail .Identity }
+    let g = Packed { bytes: data, info: move info }
+    validate_records(g)?
+    validate_rows(g,false,std.bytes.load_u32_le(data,24).to_u64())?
+    validate_rows(g,true,std.bytes.load_u32_le(data,28).to_u64())?
+    validate_coverage(g)?
+    move g
+}
+
+pub fn validate_coordinates(g: Packed, data: [u8]) fails { FileError } {
+    if g.bytes[8] != 1 || data.len() != 48+8*g.info.n || !data[0..4].eq([67u8,79,48,49]) ||
+        std.bytes.load_u16_le(data,4) != 1 || std.bytes.load_u16_le(data,6) != 48 ||
+        std.bytes.load_u32_le(data,8).to_u64() != g.info.n || std.bytes.load_u32_le(data,12) != 0 {
+        fail .Coordinates
+    }
+    if !data[16..48].eq(g.identity()) || !g.bytes[136..168].eq(std.crypto.sha256(data[48..data.len()])) {
+        fail .Identity
+    }
+    for i in 0..g.info.n {
+        // Signed i32 in little-endian two's complement. Reject the gap
+        // between the maximum positive and the first legal negative value.
+        let x = std.bytes.load_u32_le(data,48+8*i)
+        let y = std.bytes.load_u32_le(data,52+8*i)
+        if (x > 180000000 && x < 4114967296) || (y > 90000000 && y < 4204967296) {
+            fail .Coordinates
+        }
+    }
+}

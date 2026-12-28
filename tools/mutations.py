@@ -68,6 +68,46 @@ CASES = {
         "mut fq, if gen > 1 { 1u64 } else { 0u64 }, gen, src,",
         "scratch recovery across",
     ),
+    "packed-rank-heap": (
+        "ch_query/rank_heap.blood", "g.external(a) < g.external(b)", "a < b || (a == b && g.external(a) < g.external(b))",
+        "packed heap uses external ties",
+    ),
+    "packed-rank-meeting": (
+        "ch_query/packed.blood", "node < best.meeting", "rank < g.rank(best.meeting)",
+        "packed meeting uses external ties",
+    ),
+    "packed-equal-stall": (
+        "ch_query/packed.blood", "labels[v].distance,weight) < dist", "labels[v].distance,weight) <= dist",
+        "packed stalls use strict improvement",
+    ),
+    "packed-stall-row": (
+        "ch_query/packed.blood", "g.row(rank,!reverse)", "g.row(rank,reverse)",
+        "packed stalls use opposite rows",
+    ),
+    "packed-no-stall": (
+        "ch_query/packed.blood", "if mode.stall {", "if mode.stall && dist == std.u64.MAX {",
+        "packed positive directed stalls",
+    ),
+    "packed-skip-checksum": (
+        "ch_format/packed.blood", "checksum(data) != std.bytes.load_u32_le(data,168)",
+        "data.len() == 0", "packed integrity failures",
+    ),
+    "packed-ignore-coordinate-identity": (
+        "ch_format/packed.blood", "!data[16..48].eq(g.identity()) || ", "",
+        "packed integrity failures",
+    ),
+    "packed-omit-coverage": (
+        "ch_format/packed.blood", "validate_coverage(g)?", "if g.arc_count() == 0 { validate_coverage(g)? }",
+        "packed integrity failures",
+    ),
+    "packed-skip-weight": (
+        "ch_format/packed_validate.blood", "std.bytes.load_u64_le(row,16*i+8) != e.weight",
+        "row.len() == 0", "packed integrity failures",
+    ),
+    "packed-stale-stall": (
+        "ch_query/packed.blood", "labels[v].epoch != gen || labels[v].position", "labels[v].position",
+        "packed stall ignores a prior source",
+    ),
     "hop-is-witness": (
         "ch_prep/witness.blood", "stats.hop_hits += 1\n                    break",
         "stats.hop_hits += 1\n                    return true", "hop cutoff adds",
@@ -169,8 +209,13 @@ def main():
                 status, out = run_check(work, test)
             finally:
                 path.write_text(source)
+            # Blood names the assertion's enclosing function. These cases
+            # share the route helper, but must run only their named test.
+            expected = "cli:cli.route_case " if case in {
+                "packed-rank-heap", "packed-rank-meeting", "packed-equal-stall", "packed-stall-row"
+            } else test
             failure = next((line for line in out.splitlines()
-                            if "blood failure: assert failed in " in line and test in line), None)
+                            if "blood failure: assert failed in " in line and expected in line), None)
             if status != 1 or "failed=1" not in out or failure is None:
                 raise SystemExit(f"{case}: missing expected assertion\n{out[:1500]}")
             print(f"{case} detected by {test}: {failure[:200]}", flush=True)

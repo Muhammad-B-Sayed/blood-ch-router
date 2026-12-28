@@ -1,0 +1,83 @@
+namespace ch_format
+
+priv fn validate_records(g: Packed) fails { FileError } {
+    let n = g.info.n
+    for u in 0..n {
+        let rank = g.rank(u.to_u32())
+        if rank.to_u64() >= n || g.external(rank).to_u64() != u { fail .Permutation }
+    }
+    for i in 0..g.info.count {
+        let e = g.arc(i.to_u32())
+        if e.weight == 0 || e.weight == INF_DIST { fail .Weight }
+        let invalid = e.from.to_u64() >= n || e.to.to_u64() >= n || e.from == e.to
+        if i < g.info.originals {
+            if invalid { fail .Original }
+            if i > 0 {
+                let old = g.arc(i.to_u32()-1)
+                if old.from > e.from || (old.from == e.from && old.to >= e.to) { fail .Original }
+            }
+        } else {
+            let p = g.info.starts[7]+32*(i-g.info.originals)
+            if std.bytes.load_u32_le(g.bytes,p+28) != 0 { fail .Padding }
+            if invalid || e.mid.to_u64() >= n || e.left.to_u64() >= i || e.right.to_u64() >= i {
+                fail .Shortcut
+            }
+            let mid = g.rank(e.mid)
+            let a = g.arc(e.left)
+            let b = g.arc(e.right)
+            if mid >= g.rank(e.from) || mid >= g.rank(e.to) ||
+                a.from != e.from || a.to != e.mid || b.from != e.mid || b.to != e.to { fail .Shortcut }
+            if a.weight >= e.weight || e.weight-a.weight != b.weight { fail .Weight }
+        }
+    }
+}
+
+priv fn validate_rows(g: Packed, reverse: bool, count: u64) fails { FileError } {
+    if offset(g,0,reverse) != 0 || offset(g,g.info.n,reverse) != count { fail .Row }
+    for r in 0..g.info.n {
+        let start = offset(g,r,reverse)
+        let end = offset(g,r+1,reverse)
+        if end < start || end > count { fail .Row }
+        let row = g.row(r.to_u32(),reverse)
+        let last = r
+        for i in 0..(end-start) {
+            let target = std.bytes.load_u32_le(row,16*i)
+            let id = std.bytes.load_u32_le(row,16*i+4)
+            if target.to_u64() <= last || target.to_u64() >= g.info.n { fail .Target }
+            last = target.to_u64()
+            if id.to_u64() >= g.info.count { fail .Entry }
+            let e = g.arc(id)
+            if g.rank(if reverse { e.to } else { e.from }).to_u64() != r ||
+                g.rank(if reverse { e.from } else { e.to }) != target { fail .Entry }
+            if std.bytes.load_u64_le(row,16*i+8) != e.weight { fail .Weight }
+        }
+    }
+}
+
+priv fn representative(g: Packed, e: Arc) -> u32 fails { FileError } {
+    let a = g.rank(e.from)
+    let b = g.rank(e.to)
+    let row = g.row(std.num.min(a,b),a>b)
+    let target = std.num.max(a,b)
+    let lo: u64 = 0
+    let hi = row.len()/16
+    while lo < hi {
+        let i = (lo+hi)/2
+        let v = std.bytes.load_u32_le(row,16*i)
+        if v == target { return std.bytes.load_u32_le(row,16*i+4) }
+        if v < target { lo = i+1 } else { hi = i }
+    }
+    fail .Missing
+}
+
+priv fn validate_coverage(g: Packed) fails { FileError } {
+    let previous = Vec.filled<u32>(g.info.count,NO_ID)
+    for i in 0..g.info.count {
+        let e = g.arc(i.to_u32())
+        let active = representative(g,e)?.to_u64()
+        if active < i { fail .Missing }
+        let old = previous[active]
+        if old != NO_ID && g.arc(old).weight <= e.weight { fail .Replacement }
+        previous[active] = i.to_u32()
+    }
+}

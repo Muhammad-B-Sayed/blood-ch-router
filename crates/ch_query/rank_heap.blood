@@ -1,0 +1,64 @@
+namespace ch_query
+
+// Internal IDs are ranks. Only ties require a read from the inverse map.
+priv fn rank_key(g: ch_format.Packed, x: u64, a: u32, y: u64, b: u32) -> bool {
+    x < y || (x == y && g.external(a) < g.external(b))
+}
+
+priv fn rank_before(g: ch_format.Packed, labels: [graph_csr.Label], a: u32, b: u32) -> bool {
+    rank_key(g,labels[a.to_u64()].distance,a,labels[b.to_u64()].distance,b)
+}
+
+priv fn place(mut labels: [graph_csr.Label], mut heap: [u32], i: u64, u: u32) {
+    heap[i] = u
+    labels[u.to_u64()].position = i.to_u32()
+}
+
+/// Insert or decrease a key. Both slices have n slots, node < n, epoch != 0.
+/// Start a new epoch with length zero and clear all stamps before reuse.
+/// Strict improvement preserves the first predecessor on an equal distance.
+priv fn push_rank(g: ch_format.Packed, mut labels: [graph_csr.Label], mut heap: [u32], len: u64, epoch: u32, node: u32, cost: u64, parent: u32) -> u64 {
+    let u = node.to_u64()
+    if cost == graph_csr.INF_DIST { return len }
+    let pos = len
+    let size = len
+    if labels[u].epoch == epoch {
+        if cost >= labels[u].distance || labels[u].position == graph_csr.NO_ID { return len }
+        pos = labels[u].position.to_u64()
+    } else {
+        size += 1
+    }
+    labels[u] = graph_csr.Label { distance: cost, parent, position: graph_csr.NO_ID, epoch }
+    while pos > 0 {
+        let p = (pos - 1) / 2
+        let other = heap[p]
+        if !rank_before(g,labels, node, other) { break }
+        place(mut labels, mut heap, pos, other)
+        pos = p
+    }
+    place(mut labels, mut heap, pos, node)
+    size
+}
+
+/// Remove the smallest key from a live heap with 0 < len <= n.
+/// Caller decreases its nonzero length by one.
+priv fn pop_rank(g: ch_format.Packed, mut labels: [graph_csr.Label], mut heap: [u32], len: u64) -> u32 {
+    let root = heap[0]
+    let last = len - 1
+    labels[root.to_u64()].position = graph_csr.NO_ID
+    if last == 0 { return root }
+    let tail = heap[last]
+    let pos: u64 = 0
+    while pos * 2 + 1 < last {
+        let child = pos * 2 + 1
+        if child + 1 < last && rank_before(g,labels, heap[child+1], heap[child]) {
+            child += 1
+        }
+        let other = heap[child]
+        if !rank_before(g,labels, other, tail) { break }
+        place(mut labels, mut heap, pos, other)
+        pos = child
+    }
+    place(mut labels, mut heap, pos, tail)
+    root
+}

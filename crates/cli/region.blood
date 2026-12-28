@@ -1,0 +1,37 @@
+namespace cli
+
+// The input adapter checks source digests before writing this simple
+// little-endian list. Recheck lengths and endpoints at the Blood boundary.
+priv fn read_graph(dir: str) -> graph_csr.CsrGraph needs { std.sys.Fs } fails { std.sys.IoError, graph_csr.Error, ch_format.FileError } {
+    let data = std.sys.Fs.read(std.path.join(dir,"graph.bin"))?
+    if data.len() < 8 { fail ch_format.FileError.Size }
+    let n = std.bytes.load_u32_le(data,0)
+    let m = std.bytes.load_u32_le(data,4).to_u64()
+    if data.len() != 8+12*m || n == std.u32.MAX || 12*(n.to_u64()+1)+32*m > 4294967295 {
+        fail ch_format.FileError.Size
+    }
+    let raw = Vec.with_capacity<graph_csr.DirectedEdge>(m)
+    for i in 0..m {
+        let p = 8+12*i
+        raw.push(graph_csr.DirectedEdge {
+            from: std.bytes.load_u32_le(data,p)
+            to: std.bytes.load_u32_le(data,p+4)
+            weight: std.bytes.load_u32_le(data,p+8)
+        })
+    }
+    let g = graph_csr.build_csr(n,raw)?
+    if !g.edges().eq(raw) { fail ch_format.FileError.Original }
+    move g
+}
+
+priv fn prepare_region(dir: str) needs { std.sys.Stdio, std.sys.Fs }
+    fails { std.sys.IoError, graph_csr.Error, ch_prep.Error, ch_format.FileError } {
+    let g = read_graph(dir)?
+    let built = ch_prep.build(g,ch_prep.Options {},[])?
+    let coordinates = std.sys.Fs.read(std.path.join(dir,"coords.bin"))?
+    let files = ch_prep.pack(built.index.view_of(),coordinates,ch_prep.PackOptions { coordinates: true })?
+    std.sys.Fs.write(std.path.join(dir,"roads.ch01"),files.index)?
+    std.sys.Fs.write(std.path.join(dir,"roads.co01"),files.coordinates)?
+    let report = "nodes=${g.node_count()} originals=${g.edges().len()} shortcuts=${built.stats.shortcuts} depth=${built.stats.max_depth} index_bytes=${files.index.len()}\n"
+    std.sys.Stdio.write_out(std.bytes.of_str(report))?
+}

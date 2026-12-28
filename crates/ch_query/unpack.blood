@@ -10,25 +10,25 @@ priv struct Output {
 
 /// Parents always point back down in rank, even on the backward search.
 /// The edge itself remains in the original direction of travel.
-priv fn parent_edge(index: ch_format.IndexView, labels: [graph_csr.Label], node: u32,
+priv fn parent_edge<T: ch_format.Records>(index: T, labels: [graph_csr.Label], node: u32,
     gen: u32, reverse: bool) -> u32 fails { Error } {
-    let u = node.to_u64()
+    let u = ch_format.Records.slot(index,node)
     if labels[u].epoch != gen { fail .BadIndex }
     let id = labels[u].parent
-    if id.to_u64() >= index.arcs.len() { fail .BadIndex }
-    let e = index.arcs[id.to_u64()]
+    if id.to_u64() >= ch_format.Records.arcs(index) { fail .BadIndex }
+    let e = ch_format.Records.edge(index,id)
     let child = if reverse { e.from } else { e.to }
     let parent = (if reverse { e.to } else { e.from }).to_u64()
-    if child != node || parent >= index.ranks.len() || index.ranks[parent] >= index.ranks[u] {
+    if child != node || parent >= ch_format.Records.nodes(index) || ch_format.Records.level(index,parent.to_u32()) >= ch_format.Records.level(index,node) {
         fail .BadIndex
     }
     id
 }
 
-priv fn unpack(index: ch_format.IndexView, src: u32, dst: u32, best: Answer,
+priv fn unpack<T: ch_format.Records>(index: T, src: u32, dst: u32, best: Answer,
     f: [graph_csr.Label], b: [graph_csr.Label], gen: u32, mut chain: [u32], mut stack: [u32],
     mut emitted: [u32], mut nodes: [u32], mut edges: [u32], limits: Options) -> Answer fails { Error } {
-    let n = index.ranks.len()
+    let n = ch_format.Records.nodes(index)
     let max_chain = std.num.min(n-1, limits.max_chain)
     let count: u64 = 0
     let v = best.meeting
@@ -38,7 +38,7 @@ priv fn unpack(index: ch_format.IndexView, src: u32, dst: u32, best: Answer,
         let id = parent_edge(index, f, v, gen, false)?
         chain[count] = id
         count += 1
-        v = index.arcs[id.to_u64()].from
+        v = ch_format.Records.edge(index,id).from
     }
     if limits.max_nodes == 0 { fail .NodeLimit }
     if nodes.len() == 0 { fail .Capacity }
@@ -56,17 +56,17 @@ priv fn unpack(index: ch_format.IndexView, src: u32, dst: u32, best: Answer,
         let id = parent_edge(index, b, v, gen, true)?
         count += 1
         expand(index, id, gen, mut out, mut stack, mut emitted, mut nodes, mut edges, limits)?
-        v = index.arcs[id.to_u64()].to
+        v = ch_format.Records.edge(index,id).to
     }
     if out.current != dst || out.cost != best.distance { fail .BadIndex }
     Answer { distance: best.distance, meeting: best.meeting,
         node_count: (out.length+1).to_u32(), edge_count: out.length.to_u32() }
 }
 
-priv fn expand(index: ch_format.IndexView, root: u32, gen: u32, mut out: Output,
+priv fn expand<T: ch_format.Records>(index: T, root: u32, gen: u32, mut out: Output,
     mut stack: [u32], mut emitted: [u32], mut nodes: [u32], mut edges: [u32],
     limits: Options) fails { Error } {
-    let n = index.ranks.len()
+    let n = ch_format.Records.nodes(index)
     let max_stack = std.num.min(n, limits.max_stack)
     let max_visits = std.num.min(2*(n-1), limits.max_visits)
     if max_stack == 0 { fail .StackLimit }
@@ -78,13 +78,13 @@ priv fn expand(index: ch_format.IndexView, root: u32, gen: u32, mut out: Output,
         out.visits += 1
         depth -= 1
         let id = stack[depth]
-        if id.to_u64() >= index.arcs.len() { fail .BadIndex }
-        let e = index.arcs[id.to_u64()]
+        if id.to_u64() >= ch_format.Records.arcs(index) { fail .BadIndex }
+        let e = ch_format.Records.edge(index,id)
         let v = e.to.to_u64()
         if e.from != out.current || v >= n || e.weight == 0 || e.weight == graph_csr.INF_DIST {
             fail .BadIndex
         }
-        if id < index.original_count {
+        if id < ch_format.Records.originals(index) {
             if e.mid != graph_csr.NO_ID || e.left != graph_csr.NO_ID ||
                 e.right != graph_csr.NO_ID || e.weight > std.u32.MAX.to_u64() { fail .BadIndex }
             if emitted[v] == gen { fail .Repeat }
@@ -99,10 +99,10 @@ priv fn expand(index: ch_format.IndexView, root: u32, gen: u32, mut out: Output,
             out.cost = graph_csr.add_distance(out.cost, e.weight)
         } else {
             if e.left >= id || e.right >= id || e.mid.to_u64() >= n { fail .BadIndex }
-            let mid = index.ranks[e.mid.to_u64()]
-            let a = index.arcs[e.left.to_u64()]
-            let b = index.arcs[e.right.to_u64()]
-            if mid >= index.ranks[e.from.to_u64()] || mid >= index.ranks[v] ||
+            let mid = ch_format.Records.level(index,e.mid)
+            let a = ch_format.Records.edge(index,e.left)
+            let b = ch_format.Records.edge(index,e.right)
+            if mid >= ch_format.Records.level(index,e.from) || mid >= ch_format.Records.level(index,e.to) ||
                 a.from != e.from || a.to != e.mid || b.from != e.mid || b.to != e.to ||
                 graph_csr.add_distance(a.weight, b.weight) != e.weight { fail .BadIndex }
             if depth + 2 > max_stack { fail .StackLimit }

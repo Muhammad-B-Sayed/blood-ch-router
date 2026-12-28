@@ -1,4 +1,4 @@
-"""Run under tools/verify. Version 2 binds the actual Blood-generated input bytes."""
+"""Run under tools/verify. Version 3 binds the actual Blood-generated input bytes."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ import tempfile
 
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "blood-ch-router"
 COMMAND = ["blood", "--frozen", "test", "--release", "--engine", "native"]
-VERSION = "directed-v2"
+VERSION = "directed-v3"
 
 
 def input_digest(start, count, salt):

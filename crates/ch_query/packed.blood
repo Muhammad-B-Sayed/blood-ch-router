@@ -1,0 +1,153 @@
+namespace ch_query
+
+@derive(Copy)
+pub struct Mode {
+    pub limits: Options = Options {}
+    pub stall: bool = true
+    pub diagnostic: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub struct Work {
+    pub settled: u64 = 0
+    pub forward_stalls: u64 = 0
+    pub backward_stalls: u64 = 0
+    pub outgoing_reads: u64 = 0
+    pub stall_reads: u64 = 0
+    pub insertions: u64 = 0
+    pub decreases: u64 = 0
+}
+
+pub fn query_packed(g: ch_format.Packed, mut s: Scratch, src: u32, dst: u32, mode: Mode) -> Answer fails { Error } {
+    let stats = Work {}
+    query_counted(g,mut s,src,dst,mode,mut stats)?
+}
+
+pub fn query_counted(g: ch_format.Packed, mut s: Scratch, src: u32, dst: u32, mode: Mode, mut stats: Work) -> Answer fails { Error } {
+    s.node_count = 0
+    s.edge_count = 0
+    let n = s.forward.len()
+    let f = s.forward.slice_mut(0,n)
+    let b = s.backward.slice_mut(0,n)
+    let fq = s.f_heap.slice_mut(0,n)
+    let bq = s.b_heap.slice_mut(0,n)
+    let chain = s.chain.slice_mut(0,s.chain.len())
+    let stack = s.stack.slice_mut(0,n)
+    let emitted = s.emitted.slice_mut(0,n)
+    let epoch = s.epoch.slice_mut(0,1)
+    let route = s.route.slice_mut(0,n)
+    let ids = s.ids.slice_mut(0,s.ids.len())
+    let answer = run_packed(g,src,dst,mut f,mut b,mut fq,mut bq,
+        mut chain,mut stack,mut emitted,mut epoch,mut route,mut ids,mode,mut stats)?
+    s.node_count = answer.node_count.to_u64()
+    s.edge_count = answer.edge_count.to_u64()
+    answer
+}
+
+/// Borrow the previously validated bytes and disjoint scratch. Apply the
+/// same fixed-capacity and lifetime contract as run. Work accumulates only
+/// in diagnostic mode.
+pub fn run_packed(g: ch_format.Packed, src: u32, dst: u32,
+    mut f: [graph_csr.Label], mut b: [graph_csr.Label], mut fq: [u32], mut bq: [u32],
+    mut chain: [u32], mut stack: [u32], mut emitted: [u32], mut epoch: [u32],
+    mut nodes: [u32], mut edges: [u32], mode: Mode, mut stats: Work) -> Answer fails { Error } {
+    let n = g.node_count()
+    if src.to_u64() >= n || dst.to_u64() >= n { fail .InvalidNode }
+    if f.len() < n || b.len() < n || fq.len() < n || bq.len() < n ||
+        emitted.len() < n || epoch.len() == 0 { fail .Capacity }
+    if src == dst {
+        if !mode.limits.distance_only {
+            if mode.limits.max_nodes == 0 { fail .NodeLimit }
+            if nodes.len() == 0 { fail .Capacity }
+            nodes[0] = src
+        }
+        return Answer { distance: 0, meeting: src, node_count: if mode.limits.distance_only { 0 } else { 1 }, edge_count: 0 }
+    }
+    advance(n,mut f,mut b,mut emitted,mut epoch)
+    let gen = epoch[0]
+    let best = packed_search(g,src,dst,mut f,mut b,mut fq,mut bq,gen,mode,mut stats)
+    if best.distance == graph_csr.INF_DIST || mode.limits.distance_only { return best }
+    unpack(g,src,dst,best,f,b,gen,mut chain,mut stack,mut emitted,mut nodes,mut edges,mode.limits)?
+}
+
+priv fn packed_search(g: ch_format.Packed, src: u32, dst: u32,
+    mut f: [graph_csr.Label], mut b: [graph_csr.Label], mut fq: [u32], mut bq: [u32],
+    gen: u32, mode: Mode, mut stats: Work) -> Answer {
+    let nf = push_rank(g,mut f,mut fq,0,gen,g.rank(src),0,ch_format.NO_ID)
+    let nb = push_rank(g,mut b,mut bq,0,gen,g.rank(dst),0,ch_format.NO_ID)
+    if mode.diagnostic { stats.insertions += 2 }
+    let best = Answer { distance: graph_csr.INF_DIST, meeting: graph_csr.NO_ID, node_count: 0, edge_count: 0 }
+    let random = mode.limits.side_seed % 4294967296
+    while nf > 0 || nb > 0 {
+        let df = if nf == 0 { graph_csr.INF_DIST } else { f[fq[0].to_u64()].distance }
+        let db = if nb == 0 { graph_csr.INF_DIST } else { b[bq[0].to_u64()].distance }
+        let can_f = nf > 0 && df <= best.distance
+        let can_b = nb > 0 && db <= best.distance
+        if !can_f && !can_b { break }
+        let forward = can_f
+        if can_f && can_b {
+            if mode.limits.side_seed == 0 {
+                forward = !rank_key(g,db,bq[0],df,fq[0])
+            } else {
+                random = (1664525 * random + 1013904223) % 4294967296
+                forward = random < 2147483648
+            }
+        }
+        if forward {
+            nf = settle(g,false,mut f,b,mut fq,nf,gen,mut best,mode,mut stats)
+        } else {
+            nb = settle(g,true,mut b,f,mut bq,nb,gen,mut best,mode,mut stats)
+        }
+    }
+    best
+}
+
+priv fn settle(g: ch_format.Packed, reverse: bool, mut labels: [graph_csr.Label],
+    other: [graph_csr.Label], mut heap: [u32], size: u64, gen: u32,
+    mut best: Answer, mode: Mode, mut stats: Work) -> u64 {
+    let rank = pop_rank(g,mut labels,mut heap,size)
+    let i = rank.to_u64()
+    let dist = labels[i].distance
+    let len = size-1
+    if mode.diagnostic { stats.settled += 1 }
+    if other[i].epoch == gen {
+        let cost = graph_csr.add_distance(dist,other[i].distance)
+        if cost != graph_csr.INF_DIST && cost <= best.distance {
+            let node = g.external(rank)
+            if cost < best.distance || node < best.meeting {
+                best.distance = cost
+                best.meeting = node
+            }
+        }
+    }
+    if mode.stall {
+        // Opposite row, same search. Never erase a stalled label.
+        let incoming = g.row(rank,!reverse)
+        for j in 0..(incoming.len()/16) {
+            if mode.diagnostic { stats.stall_reads += 1 }
+            let v = std.bytes.load_u32_le(incoming,16*j).to_u64()
+            if labels[v].epoch != gen || labels[v].position != ch_format.NO_ID { continue }
+            let weight = std.bytes.load_u64_le(incoming,16*j+8)
+            if graph_csr.add_distance(labels[v].distance,weight) < dist {
+                if mode.diagnostic {
+                    if reverse { stats.backward_stalls += 1 } else { stats.forward_stalls += 1 }
+                }
+                return len
+            }
+        }
+    }
+    let row = g.row(rank,reverse)
+    if mode.diagnostic { stats.outgoing_reads += row.len()/16 }
+    for j in 0..(row.len()/16) {
+        let v = std.bytes.load_u32_le(row,16*j)
+        let cost = graph_csr.add_distance(dist,std.bytes.load_u64_le(row,16*j+8))
+        let at = v.to_u64()
+        if cost == graph_csr.INF_DIST || (labels[at].epoch == gen && cost >= labels[at].distance) { continue }
+        if mode.diagnostic {
+            if labels[at].epoch == gen { stats.decreases += 1 } else { stats.insertions += 1 }
+        }
+        let parent = std.bytes.load_u32_le(row,16*j+4)
+        len = push_rank(g,mut labels,mut heap,len,gen,v,cost,parent)
+    }
+    len
+}

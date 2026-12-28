@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     caps: []
     ffi: Ffi {
-        symbols: ["ch_kernel_magic", "ch_layout_ok", "ch_validate", "ch_route"]
+        symbols: ["ch_kernel_magic", "ch_layout_ok", "ch_validate", "ch_route", "ch_validate_packed", "ch_route_packed", "ch_checksums"]
     }
     deps: [
         Dep { name: "graph_csr", caps: [] }

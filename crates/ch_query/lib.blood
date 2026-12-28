@@ -122,6 +122,15 @@ pub fn run(index: ch_format.IndexView, src: u32, dst: u32,
         }
         return Answer { distance: 0, meeting: src, node_count: if options.distance_only { 0 } else { 1 }, edge_count: 0 }
     }
+    advance(n,mut forward,mut backward,mut emitted,mut epoch)
+    let gen = epoch[0]
+    let best = search(index, src, dst, mut forward, mut backward, mut f_heap, mut b_heap, gen, options.side_seed)?
+    if best.distance == graph_csr.INF_DIST || options.distance_only { return best }
+    unpack(index, src, dst, best, forward, backward, gen, mut chain, mut stack, mut emitted, mut nodes, mut edges, options)?
+}
+
+priv fn advance(n: u64, mut forward: [graph_csr.Label], mut backward: [graph_csr.Label], mut emitted: [u32], mut epoch: [u32]) {
+    if n == 0 { return }
     if epoch[0] == std.u32.MAX {
         // Clear entire capacities, even if a smaller index is using this scratch.
         for i in 0..forward.len() { forward[i].epoch = 0 }
@@ -130,8 +139,4 @@ pub fn run(index: ch_format.IndexView, src: u32, dst: u32,
         epoch[0] = 0
     }
     epoch[0] += 1
-    let gen = epoch[0]
-    let best = search(index, src, dst, mut forward, mut backward, mut f_heap, mut b_heap, gen, options.side_seed)?
-    if best.distance == graph_csr.INF_DIST || options.distance_only { return best }
-    unpack(index, src, dst, best, forward, backward, gen, mut chain, mut stack, mut emitted, mut nodes, mut edges, options)?
 }

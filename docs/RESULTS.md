@@ -38,4 +38,34 @@ The evaluator keeps the seed ranges and salts outside worker checkouts. A fresh 
 - On the damaged index, a six-visit limit returned `VisitLimit`. Allowing a seventh visit detected the repeated node and returned `Repeat`. Neither call published a partial route.
 - The freestanding module had zero imports. All 1,025 calls matched native results byte for byte. Two hand-built indexes supplied 16 distinct queries, counting the index, endpoints and buffer limits. The other 1,009 calls repeated those queries to check reuse and stable memory. The host rejected 16 invalid memory layouts before entry. The nested route cost 8589934591 and expanded to `[0,1,2,3]`. The memory page count stayed constant.
 
-The native tests used indexes produced by the builder. The WebAssembly checks have yet to use a builder-generated index. Packed CH01 loading, stalling, regional benchmarks and the interactive map are later milestones.
+M2 used hand-built indexes for WebAssembly. M3 below adds builder-generated indexes and packed routing.
+
+## Milestone 3 packed routing
+
+The M3 checks use the [agreed format](PACKED_PLAN.md), [independent fixtures](PACKED_VERIFICATION.md) and [regional input fingerprints](REGIONS.md). Use `./tools/verify --evaluate`, `./tools/check_faults` and `./tools/verify_regions` separately. The regional command can also take NY, BAY or directed as individual arguments. It checks the raw files, creates normalized inputs, builds the real indexes and compares native to WebAssembly in Node. None of these commands measures speed.
+
+The regional verification covered 31,536 ordered pairs. The original typed hierarchy and both packed modes agreed on distance, meeting point, every original node and every original edge. Raw-edge Dijkstra supplied the independent distance digests. The checks compared both packed modes and both output types in Node. They rejected modified index bytes and swapped coordinate identities. All six packed index hashes, maximum path lengths and the predicted work counts matched the independent expectations. The module had zero imports.
+
+| Graph | Main pairs | Additional rank pairs | Unreachable | Longest path in main set | CH01 bytes |
+|---|---:|---:|---:|---:|---:|
+| NY | 10,000 | 768 | 0 | 871 edges | 65,903,744 |
+| BAY | 10,000 | 768 | 0 | 1,277 edges | 63,458,808 |
+| Synthetic directed NY | 10,000 | 0 | 1,482 | 1,135 edges | 59,790,192 |
+
+Stalling cuts outgoing work but reads a second set of arcs. The table includes both. These are counts across the 10,000 main pairs per graph. They are not elapsed times.
+
+| Graph | Settled without / with stalls | Outgoing reads without / with stalls | Additional stall reads |
+|---|---:|---:|---:|
+| NY | 3,159,296 / 1,872,183 | 25,979,334 / 9,127,872 | 11,623,460 |
+| BAY | 1,901,505 / 1,218,790 | 11,804,400 / 4,965,370 | 6,119,665 |
+| Synthetic directed NY | 2,835,724 / 1,706,537 | 23,549,192 / 7,999,117 | 10,630,026 |
+
+The M3 public campaign used the M2 cases and repeated each comparison with packed bytes, with stalling on and off and two side schedules. The extra `directed-v3` groups replace the already evaluated `directed-v2` groups. Only the salted digests are published.
+
+| Group | Graphs | Base pairs | Salted input SHA-256 |
+|---|---:|---:|---|
+| Development | 1,200 | 70,862 | `9a8f558ff7786d72d42d1a6e37716ca0a1a85692b9c541203f78db5f14396cdc` |
+| Integration | 400 | 23,450 | `0fc368b3d361f07a76c88741aa1b334251a721c865f50d830c797597a214aa8b` |
+| Held out | 400 | 23,810 | `7d936335c254a35cc3222408835eec9d4f477439a109de3ca7f0d6bafd44337c` |
+
+The release run passed 77 tests. All 22 unmodified controls passed and all 37 deliberately faulty copies failed their intended assertions. The writer reproduced 15 independent files. The Wasm verifier rejected 3,392 byte flips and 3,387 truncated inputs. It excludes the five empty coordinate inputs because zero bytes means no optional attachment. It also checked 1,280 stable-memory chain queries and forced wrap in all four combinations of query output and stalling.

@@ -1,0 +1,116 @@
+namespace ch_prep
+
+pub struct Bundle {
+    pub index: Vec<u8>
+    pub coordinates: Vec<u8>
+}
+
+@derive(Copy)
+pub struct PackOptions {
+    pub milliseconds: u32 = 0
+    pub coordinates: bool = false
+    pub file_bytes: u64 = 4294967295
+}
+
+// Build rank-ordered rows without changing M2 record IDs. Sort in a
+// temporary row, so a hub needs space proportional only to its degree.
+priv fn write_rows(g: ch_format.IndexView, reverse: bool, offsets: [u32], ids: [u32],
+    order: [u32], pos: u64, entries: u64, mut data: Vec<u8>) {
+    let row: Vec<u64> = []
+    let written: u64 = 0
+    for r in 0..order.len() {
+        let u = order[r].to_u64()
+        row.clear()
+        for j in offsets[u].to_u64()..offsets[u+1].to_u64() {
+            let id = ids[j]
+            let e = g.arcs[id.to_u64()]
+            let target = if reverse { e.from } else { e.to }
+            row.push(g.ranks[target.to_u64()].to_u64()*4294967296+id.to_u64())
+        }
+        row.sort_unstable_by { x, y => x.cmp(y) }
+        for key in row {
+            let p = entries+16*written
+            let id = (key%4294967296).to_u32()
+            data.put_u32_le(p,(key/4294967296).to_u32())
+            data.put_u32_le(p+4,id)
+            data.put_u64_le(p+8,g.arcs[id.to_u64()].weight)
+            written += 1
+        }
+        data.put_u32_le(pos+4*(r+1),written.to_u32())
+    }
+}
+
+/// Coordinate input, when present, is the CO01 body in external ID order.
+/// Only validated typed indexes are serialized. The disk layout contains no
+/// compiler padding, pointers or native-endian values.
+pub fn pack(g: ch_format.IndexView, coords: [u8], config: PackOptions) -> Bundle fails { ch_format.FileError } {
+    ch_format.validate(g) catch { _ => fail ch_format.FileError.Entry }
+    let n = g.ranks.len()
+    let f = g.forward_ids.len().to_u32()
+    let b = g.backward_ids.len().to_u32()
+    let info = ch_format.layout(n.to_u32(),g.original_count,g.arcs.len().to_u32(),f,b)?
+    let coord_size = if config.coordinates { 48+8*n } else { 0u64 }
+    if info.size+coord_size > config.file_bytes { fail ch_format.FileError.Budget }
+    if coords.len() != (if config.coordinates { 8*n } else { 0u64 }) {
+        fail ch_format.FileError.Coordinates
+    }
+    let d = Vec.filled<u8>(info.size,0)
+    d.put_u32_le(0,0x31304843)
+    d.put_u16_le(4,1)
+    d.put_u16_le(6,192)
+    d.put_u32_le(12,n.to_u32())
+    d.put_u32_le(16,g.original_count)
+    d.put_u32_le(20,g.arcs.len().to_u32())
+    d.put_u32_le(24,f)
+    d.put_u32_le(28,b)
+    d.put_u64_le(32,info.size)
+    d.put_u32_le(172,config.milliseconds)
+    let loc = info.starts
+    for i in 0..8u64 { d.put_u64_le(40+8*i,loc[i]) }
+    let order = Vec.filled<u32>(n,0)
+    for u in 0..n {
+        let rank = g.ranks[u]
+        order[rank.to_u64()] = u.to_u32()
+        d.put_u32_le(loc[0]+4*u,rank)
+        d.put_u32_le(loc[1]+4*rank.to_u64(),u.to_u32())
+    }
+    write_rows(g,false,g.forward_offsets,g.forward_ids,order,loc[2],loc[4],mut d)
+    write_rows(g,true,g.backward_offsets,g.backward_ids,order,loc[3],loc[5],mut d)
+    for id in 0..info.originals {
+        let e = g.arcs[id]
+        let p = loc[6]+12*id
+        d.put_u32_le(p,e.from)
+        d.put_u32_le(p+4,e.to)
+        d.put_u32_le(p+8,e.weight.to_u32())
+    }
+    for id in info.originals..info.count {
+        let e = g.arcs[id]
+        let p = loc[7]+32*(id-info.originals)
+        d.put_u64_le(p,e.weight)
+        d.put_u32_le(p+8,e.from)
+        d.put_u32_le(p+12,e.to)
+        d.put_u32_le(p+16,e.mid)
+        d.put_u32_le(p+20,e.left)
+        d.put_u32_le(p+24,e.right)
+    }
+    let co = Vec.filled<u8>(coord_size,0)
+    if config.coordinates {
+        d.put_u32_le(8,1)
+        d.copy_from_slice(136,std.crypto.sha256(coords),0,32)
+        co.put_u32_le(0,0x31304f43)
+        co.put_u16_le(4,1)
+        co.put_u16_le(6,48)
+        co.put_u32_le(8,n.to_u32())
+        co.copy_from_slice(48,coords,0,coords.len())
+    }
+    let digest = ch_format.bundle_digest(d,info)
+    d.copy_from_slice(104,digest,0,32)
+    let crc = ch_format.checksum(d)
+    d.put_u32_le(168,crc)
+    if config.coordinates {
+        co.copy_from_slice(16,digest,0,32)
+        let checked = ch_format.load_packed(d,digest,ch_format.Limits {})?
+        ch_format.validate_coordinates(checked,co)?
+    }
+    Bundle { index: move d, coordinates: move co }
+}

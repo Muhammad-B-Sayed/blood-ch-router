@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run inside the same coordinator slot as tools/verify.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build
+exports=$(mktemp -d "$PWD/build/packed.XXXXXXXX")
+trap 'rm -rf "$exports"' EXIT
+export BLOOD_NO_VERDICT_CACHE=1
+python3 tests/packed/golden.py
+ROUTER_GOLDEN="$exports" blood --frozen test --engine native --release -k "packed golden file exports"
+node tools/check_packed.mjs "$exports"

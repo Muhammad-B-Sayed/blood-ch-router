@@ -1,0 +1,100 @@
+namespace cli
+
+// Check the complete path against canonical input IDs, independently of
+// the shortcut structure. The external checker also verifies the cost hash.
+priv fn verify_nodes(g: graph_csr.CsrGraph, src: u32, dst: u32, a: ch_query.Answer,
+    nodes: [u32], ids: [u32]) needs { std.test.Asserts } {
+    if a.distance == std.u64.MAX {
+        assert nodes.len() == 0 && ids.len() == 0 && a.meeting == std.u32.MAX
+        return
+    }
+    assert nodes.len() == ids.len()+1 && nodes.len() <= g.node_count().to_u64()
+    assert nodes[0] == src && nodes[ids.len()] == dst
+    let total: u64 = 0
+    for i in 0..ids.len() {
+        let e = g.edges()[ids[i].to_u64()]
+        assert nodes[i] == e.from && nodes[i+1] == e.to
+        total += e.weight.to_u64()
+    }
+    assert total == a.distance
+}
+
+priv fn append_work(mut report: Vec<u8>, w: ch_query.Work) {
+    report.push_u64_le(w.settled)
+    report.push_u64_le(w.outgoing_reads)
+    report.push_u64_le(w.stall_reads)
+    report.push_u64_le(w.forward_stalls)
+    report.push_u64_le(w.backward_stalls)
+    report.push_u64_le(w.insertions)
+    report.push_u64_le(w.decreases)
+}
+
+priv fn run_region_checks(dir: str) needs { std.test.Asserts, std.sys.Fs }
+    fails { ch_format.FileError, graph_csr.Error, ch_prep.Error, ch_query.Error, std.sys.IoError } {
+    let raw = read_graph(dir)?
+    let n = raw.node_count()
+    let base = ch_prep.build(raw,ch_prep.Options {},[])?
+    let coords = std.sys.Fs.read(std.path.join(dir,"coords.bin"))?
+    let paired = ch_prep.pack(base.index.view_of(),coords,ch_prep.PackOptions { coordinates: true })?
+    let bare = ch_prep.pack(base.index.view_of(),[],ch_prep.PackOptions {})?
+    let packed = ch_format.load_packed(paired.index,[],ch_format.Limits {})?
+    let plain = ch_format.load_packed(bare.index,[],ch_format.Limits {})?
+    ch_format.validate_coordinates(packed,paired.coordinates)?
+    std.sys.Fs.write(std.path.join(dir,"roads.ch01"),paired.index)?
+    std.sys.Fs.write(std.path.join(dir,"roads.co01"),paired.coordinates)?
+    std.sys.Fs.write(std.path.join(dir,"bare.ch01"),bare.index)?
+    let s = ch_query.Scratch.new(n)
+    let reference = ch_query.Scratch.new(n)
+    for group in ["final","rank"] {
+        let path = std.path.join(dir,"$group.bin")
+        if group == "rank" && !std.sys.Fs.exists(path)? { continue }
+        let pairs = std.sys.Fs.read(path)?
+        let count = if group == "rank" { 768u64 } else { 10000u64 }
+        assert pairs.len() == 8*count
+        let output: Vec<u8> = []
+        let on = ch_query.Work {}
+        let off = ch_query.Work {}
+        for i in 0..count {
+            let src = std.bytes.load_u32_le(pairs,8*i)
+            let dst = std.bytes.load_u32_le(pairs,8*i+4)
+            let answer = ch_query.query(base.index.view_of(),mut reference,src,dst)?
+            verify_nodes(raw,src,dst,answer,reference.nodes(),reference.edges())
+            let direct = ch_query.Mode { diagnostic: true, stall: false }
+            let pre = allocated_check(packed,mut s,src,dst,direct,mut off)?
+            assert pre == answer
+            same_ids(reference.nodes(),s.nodes())
+            same_ids(reference.edges(),s.edges())
+            let post = allocated_check(packed,mut s,src,dst,ch_query.Mode { diagnostic: true },mut on)?
+            assert post == answer
+            same_ids(reference.nodes(),s.nodes())
+            same_ids(reference.edges(),s.edges())
+            for stall in [false,true] {
+                let mode = ch_query.Mode { stall, limits: ch_query.Options { distance_only: true } }
+                let cost = ch_query.query_packed(plain,mut s,src,dst,mode)?
+                assert cost.distance == answer.distance && cost.meeting == answer.meeting
+            }
+            output.push_u64_le(answer.distance)
+            output.push_u32_le(answer.meeting)
+            output.push_u32_le(answer.node_count)
+            for u in reference.nodes() { output.push_u32_le(u) }
+            for e in reference.edges() { output.push_u32_le(e) }
+        }
+        assert on.forward_stalls > 0 && on.backward_stalls > 0
+        assert off.forward_stalls == 0 && off.backward_stalls == 0 && off.stall_reads == 0
+        append_work(mut output,off)
+        append_work(mut output,on)
+        std.sys.Fs.write(std.path.join(dir,"$group.answers"),output)?
+    }
+}
+
+@timeout(ms: 900000)
+test "regional packed and typed routes" {
+    // Always check the regional path certificate, even in a checkout
+    // without the large optional data files.
+    let sample = graph_csr.build_csr(2,[arc(0,1,std.u32.MAX)])?
+    let answer = ch_query.Answer { distance: 4294967295, meeting: 0, node_count: 2, edge_count: 1 }
+    verify_nodes(sample,0,1,answer,[0u32,1],[0u32])
+    provide { std.sys.Host } {
+        if std.sys.Env.var("ROUTER_REGION") is .Some(dir) { run_region_checks(dir)? }
+    }
+}

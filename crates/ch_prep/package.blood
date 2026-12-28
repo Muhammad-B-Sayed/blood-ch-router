@@ -3,6 +3,7 @@ Package {
     version: "0.1.0"
     caps: []
     deps: [
+        Dep { name: "ch_format", caps: [] }
         Dep { name: "graph_csr", caps: [] }
     ]
 }

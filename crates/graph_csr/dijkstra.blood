@@ -1,0 +1,91 @@
+namespace graph_csr
+
+pub struct Route {
+    pub distance: u64
+    pub nodes: Vec<u32>
+    pub edges: Vec<u32>
+}
+
+/// Independent quadratic scan for small reference cases.
+pub fn dijkstra_simple(g: CsrGraph, src: u32, dst: u32) -> u64 fails { Error } {
+    if src >= g.n || dst >= g.n { fail .InvalidNode }
+    let n = g.n.to_u64()
+    let dist = Vec.filled<u64>(n, INF_DIST)
+    let settled = Vec.filled<bool>(n, false)
+    dist[src.to_u64()] = 0
+    for _ in 0..n {
+        let best = n
+        let d = INF_DIST
+        for u in 0..n {
+            if !settled[u] && dist[u] < d {
+                best = u
+                d = dist[u]
+            }
+        }
+        if best == n || best == dst.to_u64() { break }
+        settled[best] = true
+        for id in g.outgoing(best.to_u32()) {
+            let e = g.original[id.to_u64()]
+            let v = e.to.to_u64()
+            let w = e.weight.to_u64()
+            if d < INF_DIST - w && d + w < dist[v] { dist[v] = d + w }
+        }
+    }
+    dist[dst.to_u64()]
+}
+
+priv fn search(g: CsrGraph, src: u32, stop: u32) -> Vec<Label> {
+    let n = g.n.to_u64()
+    let labels = Vec.filled<Label>(n, empty_label())
+    let heap = Vec.filled<u32>(n, 0)
+    let keys = labels.slice_mut(0, n)
+    let queue = heap.slice_mut(0, n)
+    let size = offer(mut keys, mut queue, 0, 1, src, 0, NO_ID)
+    while size != 0 {
+        let u = take_min(mut keys, mut queue, size)
+        size -= 1
+        if u == stop { break }
+        let d = keys[u.to_u64()].distance
+        for id in g.outgoing(u) {
+            let e = g.original[id.to_u64()]
+            let candidate = add_distance(d, e.weight.to_u64())
+            size = offer(mut keys, mut queue, size, 1, e.to, candidate, id)
+        }
+    }
+    move labels
+}
+
+pub fn distances(g: CsrGraph, src: u32) -> Vec<u64> fails { Error } {
+    if src >= g.n { fail .InvalidNode }
+    let labels = search(g, src, NO_ID)
+    let result = Vec.with_capacity<u64>(labels.len())
+    for label in labels { result.push(label.distance) }
+    move result
+}
+
+pub fn dijkstra(g: CsrGraph, src: u32, dst: u32) -> Route fails { Error } {
+    if src >= g.n || dst >= g.n { fail .InvalidNode }
+    if src == dst { return Route { distance: 0, nodes: [src], edges: [] } }
+    let labels = search(g, src, dst)
+    let distance = labels[dst.to_u64()].distance
+    if distance == INF_DIST { return Route { distance, nodes: [], edges: [] } }
+    let edges: Vec<u32> = []
+    let nodes: Vec<u32> = []
+    let v = dst
+    let sum: u64 = 0
+    while v != src {
+        let id = labels[v.to_u64()].parent
+        if edges.len() >= labels.len()-1 || id.to_u64() >= g.original.len() { fail .InvalidPath }
+        let e = g.original[id.to_u64()]
+        if e.to != v { fail .InvalidPath }
+        sum = add_distance(sum, e.weight.to_u64())
+        nodes.push(v)
+        edges.push(id)
+        v = e.from
+    }
+    if sum != distance { fail .InvalidPath }
+    nodes.push(src)
+    nodes.reverse()
+    edges.reverse()
+    Route { distance, nodes: move nodes, edges: move edges }
+}

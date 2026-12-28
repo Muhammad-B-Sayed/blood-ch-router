@@ -1,0 +1,95 @@
+namespace graph_csr
+
+priv fn edge(u: u32, v: u32, w: u32) -> DirectedEdge {
+    DirectedEdge { from: u, to: v, weight: w }
+}
+
+test "validation runs before loop removal and endpoint equality" {
+    for e in [edge(0, 2, 1), edge(2, 0, 1), edge(2, 2, 1)] {
+        assert (try build_csr(2, [e])) is .Err(.InvalidNode)
+    }
+    for e in [edge(0, 0, 0), edge(0, 1, 0)] {
+        assert (try build_csr(2, [e])) is .Err(.ZeroWeight)
+    }
+    let single = build_csr(1, [edge(0, 0, NO_ID)])?
+    assert single.edges().len() == 0
+    let self_path = dijkstra(single, 0, 0)?
+    assert self_path.distance == 0 && self_path.nodes.len() == 1
+    assert self_path.nodes[0] == 0 && self_path.edges.len() == 0
+    let empty = build_csr(0, [])?
+    assert empty.out_offsets.len() == 1 && empty.in_offsets[0] == 0
+    assert (try dijkstra(empty, 0, 0)) is .Err(.InvalidNode)
+    assert (try dijkstra_simple(empty, 0, 0)) is .Err(.InvalidNode)
+    assert (try distances(empty, 0)) is .Err(.InvalidNode)
+    for pair in [(0u32, 1u32), (1u32, 0u32), (1u32, 1u32)] {
+        assert (try dijkstra(single, pair.0, pair.1)) is .Err(.InvalidNode)
+        assert (try dijkstra_simple(single, pair.0, pair.1)) is .Err(.InvalidNode)
+    }
+}
+
+test "wide costs and exclusive ID limit" {
+    let hi = INF_DIST - 2
+    assert add_distance(hi, 1) == INF_DIST - 1
+    assert add_distance(1, hi) == INF_DIST - 1
+    assert add_distance(0, hi+1) == hi+1
+    assert add_distance(hi+1, 0) == hi+1
+    for w in [2u64, 3u64, INF_DIST] {
+        assert add_distance(hi, w) == INF_DIST
+        assert add_distance(w, hi) == INF_DIST
+    }
+    assert (try build_csr(NO_ID, [])) is .Err(.Capacity)
+    assert (try build_csr(NO_ID - 1, [])) is .Err(.Capacity)
+    assert (try build_with_budget(3, [], 47)) is .Err(.Capacity)
+    assert build_with_budget(3, [], 48)?.node_count() == 3
+    let raw = [edge(0,1,NO_ID), edge(1,2,NO_ID), edge(2,0,1), edge(1,0,2)]
+    assert (try build_limited(3, raw, 4, 256)) is .Err(.Capacity)
+    let g = build_limited(3, raw[0..3], 4, 256)?
+    assert dijkstra(g,0,1)?.distance == 4294967295u64
+    assert dijkstra(g,0,2)?.distance == 8589934590u64
+    assert dijkstra_simple(g,0,2)? == 8589934590u64
+}
+
+test "decrease key, stable parent on ties, unreachable route" {
+    let g = build_csr(4, [edge(0,1,9),edge(0,2,1),edge(2,1,1),edge(0,3,5),edge(1,3,1)])?
+    let path = dijkstra(g,0,3)?
+    assert path.distance == 3
+    assert path.nodes == [0u32,2u32,1u32,3u32]
+    assert path.edges == [1u32,4u32,3u32]
+    let missing = dijkstra(g,3,0)?
+    assert missing.distance == INF_DIST
+    assert missing.nodes.len() == 0 && missing.edges.len() == 0
+    let diamond = build_csr(4, [edge(0,2,1),edge(2,3,1),edge(0,1,1),edge(1,3,1)])?
+    assert dijkstra(diamond,0,3)?.nodes == [0u32,1u32,3u32]
+}
+
+test "each heap move preserves the inverse map and total order" {
+    let labels = Vec.filled<Label>(17,empty_label())
+    let heap = Vec.filled<u32>(17,NO_ID)
+    let keys = labels.slice_mut(0,17)
+    let q = heap.slice_mut(0,17)
+    let size: u64 = 0
+    let decreases: u64 = 0
+    for step in 0..51u64 {
+        let v = step*7 % 17
+        let cost = (2-step/17)*10 + v%4
+        let old = size
+        size = offer(mut keys, mut q, size, 1, v.to_u32(), cost, 123)
+        if size == old { decreases += 1 }
+        assert offer(mut keys, mut q, size, 1, v.to_u32(), cost, 456) == size
+        assert keys[v].parent == 123
+        for i in 0..size {
+            assert keys[q[i].to_u64()].position.to_u64() == i
+            if i > 0 { assert !before(keys, q[i], q[(i-1)/2]) }
+        }
+    }
+    assert decreases == 34
+    while size != 0 {
+        let first = take_min(mut keys, mut q, size)
+        size -= 1
+        assert keys[first.to_u64()].position == NO_ID
+        for i in 0..size {
+            assert keys[q[i].to_u64()].position.to_u64() == i
+            assert before(keys, first, q[i])
+        }
+    }
+}

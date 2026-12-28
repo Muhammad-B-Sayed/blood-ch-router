@@ -1,7 +1,6 @@
 namespace ch_prep
 
-pub const CH_MAGIC: u32 = 1128804401u32 // "CH01"
-
+@derive(Copy)
 pub struct ChIndexMeta {
     pub magic: u32
     pub node_count: u32
@@ -10,7 +9,7 @@ pub struct ChIndexMeta {
 
 pub fn empty_meta(node_count: u32) -> ChIndexMeta {
     ChIndexMeta {
-        magic: CH_MAGIC
+        magic: ch_format.CH_MAGIC
         node_count
         shortcut_count: 0u32
     }
@@ -18,6 +17,6 @@ pub fn empty_meta(node_count: u32) -> ChIndexMeta {
 
 test "ch_prep metadata baseline" {
     let m = empty_meta(4u32)
-    assert m.magic == CH_MAGIC
+    assert m.magic == ch_format.CH_MAGIC
     assert m.node_count == 4u32
 }

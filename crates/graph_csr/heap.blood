@@ -1,0 +1,76 @@
+namespace graph_csr
+
+/// One entry per node. Within an epoch, NO_ID in position means settled.
+/// First discovery writes all fields. Epoch zero is reserved for unused storage.
+@repr(C)
+@derive(Copy)
+pub struct Label {
+    pub distance: u64
+    pub parent: u32
+    pub position: u32
+    pub epoch: u32
+}
+
+pub fn empty_label() -> Label {
+    Label { distance: INF_DIST, parent: NO_ID, position: NO_ID, epoch: 0 }
+}
+
+pub fn key_before(a: u64, u: u32, b: u64, v: u32) -> bool {
+    a < b || (a == b && u < v)
+}
+
+priv fn before(labels: [Label], a: u32, b: u32) -> bool {
+    key_before(labels[a.to_u64()].distance, a, labels[b.to_u64()].distance, b)
+}
+
+priv fn place(mut labels: [Label], mut heap: [u32], i: u64, u: u32) {
+    heap[i] = u
+    labels[u.to_u64()].position = i.to_u32()
+}
+
+/// Insert or decrease a key. The caller provides n slots and the live length.
+/// Strict improvement preserves the first predecessor on an equal distance.
+pub fn offer(mut labels: [Label], mut heap: [u32], len: u64, epoch: u32, node: u32, cost: u64, parent: u32) -> u64 {
+    let u = node.to_u64()
+    if cost == INF_DIST { return len }
+    let pos = len
+    let size = len
+    if labels[u].epoch == epoch {
+        if cost >= labels[u].distance || labels[u].position == NO_ID { return len }
+        pos = labels[u].position.to_u64()
+    } else {
+        size += 1
+    }
+    labels[u] = Label { distance: cost, parent, position: NO_ID, epoch }
+    while pos > 0 {
+        let p = (pos - 1) / 2
+        let other = heap[p]
+        if !before(labels, node, other) { break }
+        place(mut labels, mut heap, pos, other)
+        pos = p
+    }
+    place(mut labels, mut heap, pos, node)
+    size
+}
+
+/// Remove the smallest key. Caller decreases its nonzero length by one.
+pub fn take_min(mut labels: [Label], mut heap: [u32], len: u64) -> u32 {
+    let root = heap[0]
+    let last = len - 1
+    labels[root.to_u64()].position = NO_ID
+    if last == 0 { return root }
+    let tail = heap[last]
+    let pos: u64 = 0
+    while pos * 2 + 1 < last {
+        let child = pos * 2 + 1
+        if child + 1 < last && before(labels, heap[child+1], heap[child]) {
+            child += 1
+        }
+        let other = heap[child]
+        if !before(labels, other, tail) { break }
+        place(mut labels, mut heap, pos, other)
+        pos = child
+    }
+    place(mut labels, mut heap, pos, tail)
+    root
+}

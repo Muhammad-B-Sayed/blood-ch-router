@@ -6,8 +6,7 @@ Package {
         symbols: ["ch_kernel_magic"]
     }
     deps: [
-        Dep { name: "graph_csr", caps: [] }
-        Dep { name: "ch_prep", caps: [] }
+        Dep { name: "ch_format", caps: [] }
         Dep { name: "ch_query", caps: [] }
     ]
 }

@@ -2,9 +2,9 @@ namespace wasm_kernel
 
 @export("ch_kernel_magic")
 pub fn ch_kernel_magic() -> u32 {
-    ch_prep.CH_MAGIC
+    ch_format.CH_MAGIC
 }
 
-test "wasm_kernel magic matches ch_prep" {
-    assert ch_kernel_magic() == ch_prep.CH_MAGIC
+test "wasm_kernel magic matches ch_format" {
+    assert ch_kernel_magic() == ch_format.CH_MAGIC
 }

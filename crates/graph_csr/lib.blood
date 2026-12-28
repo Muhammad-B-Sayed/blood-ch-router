@@ -1,6 +1,15 @@
 namespace graph_csr
 
-pub const INF_DIST: u64 = 18446744073709551615u64
+pub const INF_DIST: u64 = std.u64.MAX
+pub const NO_ID: u32 = std.u32.MAX
+
+@derive(Copy, Eq, Show)
+pub enum Error {
+    InvalidNode,
+    ZeroWeight,
+    Capacity,
+    InvalidPath,
+}
 
 @derive(Copy, Eq, Show)
 pub struct DirectedEdge {
@@ -9,115 +18,105 @@ pub struct DirectedEdge {
     pub weight: u32
 }
 
+/// Edge IDs index the lexicographically ordered original edges in both orientations.
 pub struct CsrGraph {
-    pub node_count: u32
-    pub offsets: Vec<u32>
-    pub targets: Vec<u32>
-    pub weights: Vec<u32>
+    priv n: u32
+    priv original: Vec<DirectedEdge>
+    priv out_offsets: Vec<u32>
+    priv out_ids: Vec<u32>
+    priv in_offsets: Vec<u32>
+    priv in_ids: Vec<u32>
 }
 
-pub fn build_csr(node_count: u32, edges: [DirectedEdge]) -> CsrGraph {
-    let n = node_count.to_u64()
-    let counts = Vec.filled<u32>(n, 0u32)
-    for e in edges {
-        let u = e.from.to_u64()
-        let v = e.to.to_u64()
-        if u < n && v < n && u != v {
-            counts[u] = counts[u] + 1u32
-        }
-    }
-    let offsets = Vec.with_capacity<u32>(n + 1u64)
-    let acc: u32 = 0u32
-    for i in 0..n {
-        offsets.push(acc)
-        acc = acc + counts[i]
-    }
-    offsets.push(acc)
+pub fn CsrGraph.node_count(g: CsrGraph) -> u32 { g.n }
 
-    let total = acc.to_u64()
-    let targets = Vec.filled<u32>(total, 0u32)
-    let weights = Vec.filled<u32>(total, 0u32)
-    let cursor = Vec.with_capacity<u32>(n)
-    for i in 0..n {
-        cursor.push(offsets[i])
-    }
+pub fn CsrGraph.edges(g: CsrGraph) -> [DirectedEdge] { g.original.view_of() }
+
+/// An invalid row is empty. Query entry points reject invalid endpoints explicitly.
+pub fn CsrGraph.outgoing(g: CsrGraph, node: u32) -> [u32] {
+    let u = node.to_u64()
+    if node >= g.n { return g.out_ids[0..0] }
+    g.out_ids[g.out_offsets[u].to_u64()..g.out_offsets[u+1].to_u64()]
+}
+
+pub fn CsrGraph.incoming(g: CsrGraph, node: u32) -> [u32] {
+    let v = node.to_u64()
+    if node >= g.n { return g.in_ids[0..0] }
+    g.in_ids[g.in_offsets[v].to_u64()..g.in_offsets[v+1].to_u64()]
+}
+
+/// Saturate non-finite walk candidates, including a sum equal to the sentinel.
+pub fn add_distance(a: u64, b: u64) -> u64 {
+    if a < INF_DIST - b { a + b } else { INF_DIST }
+}
+
+pub fn build_csr(node_count: u32, edges: [DirectedEdge]) -> CsrGraph fails { Error } {
+    build_with_budget(node_count, edges, NO_ID.to_u64())?
+}
+
+/// Reject oversize input before reserving any buffers. The default payload
+/// budget is portable to 32-bit sizes. Native callers can supply a larger one.
+pub fn build_with_budget(node_count: u32, edges: [DirectedEdge], bytes: u64) -> CsrGraph fails { Error } {
+    build_limited(node_count, edges, NO_ID.to_u64(), bytes)?
+}
+
+priv fn build_limited(node_count: u32, edges: [DirectedEdge], limit: u64, bytes: u64) -> CsrGraph fails { Error } {
+    let n = node_count.to_u64()
+    if node_count == NO_ID || edges.len() >= NO_ID.to_u64() { fail .Capacity }
+    // Two rows of offsets plus a cursor, two edge arrays and two ID arrays.
+    // Both inputs are below 2^32, so these byte calculations fit in u64.
+    if 12 * (n + 1) + 32 * edges.len() > bytes { fail .Capacity }
     for e in edges {
-        let u = e.from.to_u64()
-        let v = e.to.to_u64()
-        if u < n && v < n && u != v {
-            let pos = cursor[u].to_u64()
-            targets[pos] = e.to
-            weights[pos] = e.weight
-            cursor[u] = cursor[u] + 1u32
-        }
+        if e.from >= node_count || e.to >= node_count { fail .InvalidNode }
+        if e.weight == 0 { fail .ZeroWeight }
+    }
+    let sorted = Vec.with_capacity<DirectedEdge>(edges.len())
+    for e in edges {
+        if e.from != e.to { sorted.push(e) }
+    }
+    sorted.sort_by { a, b =>
+        if a.from != b.from { a.from.cmp(b.from) }
+        else if a.to != b.to { a.to.cmp(b.to) }
+        else { a.weight.cmp(b.weight) }
+    }
+
+    // All prefix sums are bounded by the checked stored edge count.
+    let original = Vec.with_capacity<DirectedEdge>(sorted.len())
+    let prev_from = NO_ID
+    let prev_to = NO_ID
+    for e in sorted {
+        if e.from == prev_from && e.to == prev_to { continue }
+        if original.len() + 1 >= limit { fail .Capacity }
+        original.push(e)
+        prev_from = e.from
+        prev_to = e.to
+    }
+    let m = original.len()
+    let out_offsets = Vec.filled<u32>(n+1, 0)
+    let in_offsets = Vec.filled<u32>(n+1, 0)
+    let out_ids = Vec.with_capacity<u32>(m)
+    let in_ids = Vec.filled<u32>(m, 0)
+    for e in original {
+        out_offsets[e.from.to_u64()+1] += 1
+        in_offsets[e.to.to_u64()+1] += 1
+    }
+    for i in 0..n {
+        out_offsets[i+1] = out_offsets[i+1] + out_offsets[i]
+        in_offsets[i+1] = in_offsets[i+1] + in_offsets[i]
+    }
+    let cursor = in_offsets.clone()
+    for i in 0..m {
+        let v = original[i].to.to_u64()
+        out_ids.push(i.to_u32())
+        in_ids[cursor[v].to_u64()] = i.to_u32()
+        cursor[v] += 1
     }
     CsrGraph {
-        node_count
-        offsets: move offsets
-        targets: move targets
-        weights: move weights
+        n: node_count
+        original: move original
+        out_offsets: move out_offsets
+        out_ids: move out_ids
+        in_offsets: move in_offsets
+        in_ids: move in_ids
     }
-}
-
-/// Simple O(V^2 + E) exact Dijkstra oracle using u64 accumulated distances (zero u32::MAX sentinel collision).
-pub fn dijkstra_simple(g: CsrGraph, src: u32, dst: u32) -> u64 {
-    let n = g.node_count.to_u64()
-    if src.to_u64() >= n || dst.to_u64() >= n {
-        return INF_DIST
-    }
-    let dist = Vec.filled<u64>(n, INF_DIST)
-    let settled = Vec.filled<bool>(n, false)
-    dist[src.to_u64()] = 0u64
-
-    for _ in 0..n {
-        let best_u: u64 = n
-        let best_d: u64 = INF_DIST
-        for u in 0..n {
-            if !settled[u] && dist[u] < best_d {
-                best_d = dist[u]
-                best_u = u
-            }
-        }
-        if best_u == n || best_u == dst.to_u64() {
-            break
-        }
-        settled[best_u] = true
-        let start = g.offsets[best_u].to_u64()
-        let end = g.offsets[best_u + 1u64].to_u64()
-        for idx in start..end {
-            let v = g.targets[idx].to_u64()
-            let w = g.weights[idx].to_u64()
-            if best_d < INF_DIST - w {
-                let cand = best_d + w
-                if cand < dist[v] {
-                    dist[v] = cand
-                }
-            }
-        }
-    }
-    dist[dst.to_u64()]
-}
-
-test "CSR build and exact directed shortest path" {
-    let edges = [
-        DirectedEdge { from: 0u32, to: 1u32, weight: 4u32 },
-        DirectedEdge { from: 0u32, to: 2u32, weight: 1u32 },
-        DirectedEdge { from: 2u32, to: 1u32, weight: 2u32 },
-        DirectedEdge { from: 1u32, to: 3u32, weight: 5u32 },
-        DirectedEdge { from: 2u32, to: 3u32, weight: 10u32 },
-    ]
-    let g = build_csr(4u32, edges)
-    assert dijkstra_simple(g, 0u32, 3u32) == 8u64
-    assert dijkstra_simple(g, 3u32, 0u32) == INF_DIST
-}
-
-test "u32::MAX edge weights remain reachable without sentinel collision" {
-    let max_u32: u32 = 4294967295u32
-    let edges = [
-        DirectedEdge { from: 0u32, to: 1u32, weight: max_u32 },
-        DirectedEdge { from: 1u32, to: 2u32, weight: max_u32 },
-    ]
-    let g = build_csr(3u32, edges)
-    assert dijkstra_simple(g, 0u32, 1u32) == 4294967295u64
-    assert dijkstra_simple(g, 0u32, 2u32) == 8589934590u64
 }

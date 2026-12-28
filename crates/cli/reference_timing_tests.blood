@@ -1,0 +1,61 @@
+namespace cli
+
+@budget(max_heap_allocs: 0)
+priv fn timed_cost(g: graph_csr.CsrGraph, mut s: graph_csr.Reference, src: u32, dst: u32) -> u64 fails { graph_csr.Error } {
+    graph_csr.cost_to(g,mut s,src,dst)?
+}
+
+test "targeted Dijkstra reuses its queue" {
+    let g = graph_csr.build_csr(5,[arc(0,1,7),arc(0,2,1),arc(2,1,3),arc(1,3,std.u32.MAX)])?
+    let s = graph_csr.Reference.new(5)
+    for source in 0..5u32 {
+        for target in 0..5u32 {
+            assert timed_cost(g,mut s,source,target)? == graph_csr.dijkstra(g,source,target)?.distance
+        }
+    }
+    let small = graph_csr.Reference.new(1)
+    assert (try timed_cost(g,mut small,0,1)) is .Err(.Capacity)
+    assert (try timed_cost(g,mut small,5,5)) is .Err(.InvalidNode)
+}
+
+// Enabled only by the benchmark driver. Keep pkg/graph test-only. The
+// complete row and the point-to-point reference answer different questions.
+@timeout(ms: 1800000)
+test "reference comparison sample" (seed: u64) {
+    if seed != CAMPAIGN { return }
+    provide { std.sys.Host } {
+        let .Some(dir) = std.sys.Env.var("ROUTER_REFERENCE") else { return }
+        let raw = read_graph(dir)?
+        let pkg = package_graph(raw.node_count(),raw.edges())?
+        let s = graph_csr.Reference.new(raw.node_count())
+        let bytes = std.sys.Fs.read(std.path.join(dir,"roads.ch01"))?
+        let g = ch_format.load_packed(bytes,[],ch_format.Limits {})?
+        let scratch = ch_query.Scratch.new(raw.node_count())
+        let mode = ch_query.Mode { limits: ch_query.Options { distance_only: true } }
+        let rows: Vec<u8> = []
+        for phase in ["warm","final"] {
+            let pairs = std.sys.Fs.read(std.path.join(dir,"$phase.bin"))?
+            let count = if phase == "warm" { 8u64 } else { 128u64 }
+            for i in 0..count {
+                let u = std.bytes.load_u32_le(pairs,i*8)
+                let v = std.bytes.load_u32_le(pairs,i*8+4)
+                let first = std.sys.Clock.now()
+                let point = timed_cost(raw,mut s,u,v)?
+                let second = std.sys.Clock.now()
+                let fast = ch_query.query_packed(g,mut scratch,u,v,mode)?
+                let third = std.sys.Clock.now()
+                let row = pkg.dijkstra_u64(graph.NodeId.from_u32(u))?
+                let fourth = std.sys.Clock.now()
+                assert point == fast.distance && point == (row.distance(graph.NodeId.from_u32(v)) ?? std.u64.MAX)
+                if phase == "final" {
+                    rows.push_u64_le(point)
+                    rows.push_u64_le(second-first)
+                    rows.push_u64_le(third-second)
+                    rows.push_u64_le(fourth-third)
+                }
+            }
+        }
+        assert rows.len() == 4096
+        std.sys.Fs.write(std.path.join(dir,"sample.times"),rows)?
+    }
+}

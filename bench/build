@@ -1,0 +1,24 @@
+#!/bin/sh
+# Invoke inside one Blood coordinator slot. Never starts a second gate.
+set -eu
+python3 bench/sources.py
+blood --frozen build wasm_kernel --release --opt 3 --emit cdylib --emit-header build/m4/kernel.h -o build/m4/kernel.so
+blood --frozen build wasm_kernel --release --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+blood --frozen build cli.main -o build/blood-ch-router
+rk=build/m4/rk
+export OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2
+export CARGO_TARGET_DIR="$PWD/build/m4/cargo" CARGO_BUILD_JOBS=2
+export RUSTFLAGS="-C target-cpu=native" CARGO_NET_GIT_FETCH_WITH_CLI=true
+sources=""
+for unit in contraction_hierarchy customizable_contraction_hierarchy bit_vector bit_select id_mapper graph_util timer vector_io nested_dissection strongly_connected_component; do
+    sources="$sources $rk/src/$unit.cpp"
+done
+for profile in qualify release; do
+    extra=""
+    if [ "$profile" = release ]; then extra="-DNDEBUG"; fi
+    c++ -O3 -march=native -std=c++17 $extra -Ibuild/m4 -I"$rk/include" bench/native.cpp $sources -ldl -fopenmp -o "build/m4/native-$profile"
+    cargo +nightly-2026-08-15 build --manifest-path bench/rust/Cargo.toml --locked --profile "$profile"
+done
+for region in NY BAY; do
+    build/m4/native-qualify "build/regions/$region" order - check
+done

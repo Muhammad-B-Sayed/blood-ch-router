@@ -1,0 +1,44 @@
+namespace graph_csr
+
+/// Target-terminating reference with reusable storage. Keep heap policy and
+/// arithmetic identical to the standalone Dijkstra while avoiding allocation.
+pub struct Reference {
+    priv labels: Vec<Label>
+    priv queue: Vec<u32>
+    priv epoch: u32 = 0
+}
+
+pub fn Reference.new(n: u32) -> Reference {
+    Reference {
+        labels: Vec.filled<Label>(n.to_u64(),empty_label())
+        queue: Vec.filled<u32>(n.to_u64(),0)
+    }
+}
+
+pub fn cost_to(g: CsrGraph, mut scratch: Reference, src: u32, dst: u32) -> u64 fails { Error } {
+    if src >= g.n || dst >= g.n { fail .InvalidNode }
+    let n = scratch.labels.len()
+    if n < g.n.to_u64() { fail .Capacity }
+    if src == dst { return 0 }
+    if scratch.epoch == std.u32.MAX {
+        for label in mut scratch.labels { label.epoch = 0 }
+        scratch.epoch = 0
+    }
+    scratch.epoch += 1
+    let gen = scratch.epoch
+    let keys = scratch.labels.slice_mut(0,n)
+    let queue = scratch.queue.slice_mut(0,n)
+    let size = offer(mut keys,mut queue,0,gen,src,0,NO_ID)
+    while size != 0 {
+        let u = take_min(mut keys,mut queue,size)
+        size -= 1
+        let cost = keys[u.to_u64()].distance
+        if u == dst { return cost }
+        for id in g.outgoing(u) {
+            let e = g.original[id.to_u64()]
+            let next = add_distance(cost,e.weight.to_u64())
+            size = offer(mut keys,mut queue,size,gen,e.to,next,id)
+        }
+    }
+    INF_DIST
+}

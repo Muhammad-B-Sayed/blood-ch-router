@@ -1,4 +1,4 @@
-namespace ch_query
+namespace cli
 
 priv fn checked_row(g: graph_csr.CsrGraph, pkg: graph.DiGraph<(), u64>, raw: [graph_csr.DirectedEdge], src: u32) -> Vec<u64> needs { std.test.Asserts } fails { graph.Error, graph_csr.Error } {
     let expected = package_row(pkg, src)?
@@ -135,13 +135,7 @@ test "M1 exhaustive unit topologies and weighted masks" (seed: u64) {
     assert decreases > 0
 }
 
-@tag("m1-campaign")
-@timeout(ms: 180000)
-test "M1 generated all pairs, shuffles and node relabeling" (seed: u64) {
-    if seed != CAMPAIGN {
-        let _ = generated_case(seed)?
-        return
-    }
+priv fn check_generated_digest() needs { std.test.Asserts } {
     // Freeze the raw inputs before querying. Each case is n, edge count and
     // triples in insertion order, all little-endian u32. The first edge has
     // a distinct weight per seed, so none of these graphs can coincide.
@@ -164,6 +158,16 @@ test "M1 generated all pairs, shuffles and node relabeling" (seed: u64) {
         0x13, 0x35, 0x33, 0x14, 0x4c, 0xc4, 0x76, 0xfc,
         0xdc, 0x6f, 0xba, 0x8f, 0x3a, 0xf3, 0xf6, 0x6e,
     ]
+}
+
+@tag("m1-campaign")
+@timeout(ms: 180000)
+test "M1 generated all pairs, shuffles and node relabeling" (seed: u64) {
+    if seed != CAMPAIGN {
+        let _ = generated_case(seed)?
+        return
+    }
+    check_generated_digest()
     let pairs: u64 = 0
     let decreases: u64 = 0
     for i in 0..2000u64 {

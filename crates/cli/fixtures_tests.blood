@@ -1,4 +1,4 @@
-namespace ch_query
+namespace cli
 
 priv fn mask_edges(n: u32, mask: u64, weighted: bool) -> Vec<graph_csr.DirectedEdge> {
     let raw: Vec<graph_csr.DirectedEdge> = []

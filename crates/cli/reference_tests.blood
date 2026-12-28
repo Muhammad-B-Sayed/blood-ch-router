@@ -1,4 +1,4 @@
-namespace ch_query
+namespace cli
 
 // Test-only reference. Keep the input order, loops and all parallel edges here.
 priv fn arc(u: u32, v: u32, w: u32) -> graph_csr.DirectedEdge {

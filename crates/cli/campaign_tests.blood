@@ -1,0 +1,390 @@
+namespace cli
+
+// Count completed builds and queries. Witness counters come only from the
+// builder's actual contractions. Lazy priority estimates are not searches here.
+priv struct Coverage {
+    priv builds: u64 = 0
+    priv contractions: u64 = 0
+    priv pairs: u64 = 0
+    priv self_pairs: u64 = 0
+    priv interleavings: u64 = 0
+    priv searches: u64 = 0
+    priv hop_hits: u64 = 0
+    priv settlement_hits: u64 = 0
+    priv storage_hits: u64 = 0
+    priv shortcuts: u64 = 0
+    priv depth: u64 = 0
+    priv state: u64 = 20261227
+}
+
+// Seeded native tests cannot use --show-output. Write separate files so
+// concurrent campaign tests never append to the same log.
+priv fn report(name: str, options: ch_prep.Options, c: Coverage) needs { std.test.Asserts, std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    assert c.interleavings == 2 * (c.pairs - c.self_pairs)
+    let h = options.max_hops
+    let s = options.max_settled
+    let p = options.max_pending
+    let .Some(dir) = std.sys.Env.var("ROUTER_CASE_DIR") else { return }
+    let text = "group=$name hops=$h settlements=$s pending=$p builds=${c.builds} contractions=${c.contractions} pairs=${c.pairs} self_pairs=${c.self_pairs} randomized_nonself=${c.interleavings} searches=${c.searches} hop_hits=${c.hop_hits} settlement_hits=${c.settlement_hits} storage_hits=${c.storage_hits} shortcuts=${c.shortcuts} max_shortcut_depth=${c.depth}\n"
+    std.sys.write_text(std.path.join(dir, "m2-$name-$h-$s.txt"), text)?
+}
+
+priv fn checked_build(g: graph_csr.CsrGraph, table: [graph_csr.DirectedEdge], options: ch_prep.Options, order: [u32], mut c: Coverage) -> ch_format.Index needs { std.test.Asserts } fails { ch_prep.Error, ch_format.Error } {
+    let built = ch_prep.build(g, options, order)?
+    let index = built.index.view_of()
+    ch_format.validate(index)?
+    assert index.ranks.len() == g.node_count().to_u64()
+    for rank in 0..order.len() { assert index.ranks[order[rank].to_u64()].to_u64() == rank }
+    assert index.original_count.to_u64() == table.len()
+    for i in 0..table.len() {
+        let e = index.arcs[i]
+        assert e.from == table[i].from
+        assert e.to == table[i].to
+        assert e.weight == table[i].weight.to_u64()
+    }
+    assert built.stats.shortcuts == index.arcs.len() - table.len()
+    let depth = Vec.filled<u64>(index.arcs.len(), 0)
+    for i in table.len()..index.arcs.len() {
+        let e = index.arcs[i]
+        depth[i] = 1 + std.num.max(depth[e.left.to_u64()], depth[e.right.to_u64()])
+        c.depth = std.num.max(c.depth, depth[i])
+    }
+    c.builds += 1
+    c.contractions += index.ranks.len()
+    c.searches += built.stats.searches
+    c.hop_hits += built.stats.hop_hits
+    c.settlement_hits += built.stats.settlement_hits
+    c.storage_hits += built.stats.storage_hits
+    c.shortcuts += built.stats.shortcuts
+    built.index
+}
+
+priv fn same_ids(a: [u32], b: [u32]) needs { std.test.Asserts } {
+    assert a.len() == b.len()
+    for i in 0..a.len() { assert a[i] == b[i] }
+}
+
+priv fn checked_pair(index: ch_format.IndexView, table: [graph_csr.DirectedEdge], src: u32, dst: u32, cost: u64, mut normal: ch_query.Scratch, mut other: ch_query.Scratch, mut c: Coverage) -> u32 needs { std.test.Asserts } fails { ch_query.Error } {
+    assert ch_query.distance(index, mut normal, src, dst)? == cost
+    let answer = ch_query.query(index, mut normal, src, dst)?
+    assert answer.distance == cost
+    assert answer.node_count.to_u64() == normal.nodes().len()
+    assert answer.edge_count.to_u64() == normal.edges().len()
+    assert valid_route(table, index.ranks.len().to_u32(), src, dst, cost, normal.nodes(), normal.edges())
+    if cost == std.u64.MAX {
+        assert answer.meeting == std.u32.MAX
+    } else {
+        let found = false
+        for u in normal.nodes() {
+            if u == answer.meeting { found = true }
+        }
+        assert found
+    }
+    for _ in 0..2u64 {
+        let options = ch_query.Options { side_seed: 1 + draw(mut c.state, 4294967295) }
+        let again = ch_query.query_with(index, mut other, src, dst, options)?
+        assert again.distance == cost
+        assert again.meeting == answer.meeting
+        assert again.node_count == answer.node_count
+        assert again.edge_count == answer.edge_count
+        same_ids(normal.nodes(), other.nodes())
+        same_ids(normal.edges(), other.edges())
+        if src != dst { c.interleavings += 1 }
+    }
+    if src == dst { c.self_pairs += 1 }
+    c.pairs += 1
+    answer.meeting
+}
+
+// Reuse certified costs across every order of a small fixture.
+priv struct Small {
+    priv g: graph_csr.CsrGraph
+    priv table: Vec<graph_csr.DirectedEdge>
+    priv costs: Vec<u64>
+}
+
+priv fn small(n: u32, raw: [graph_csr.DirectedEdge]) -> Small needs { std.test.Asserts } fails { graph.Error, graph_csr.Error } {
+    let routes = all_pairs(n, raw)?
+    let costs: Vec<u64> = []
+    for route in routes { costs.push(route.distance) }
+    Small { g: graph_csr.build_csr(n, raw)?, table: raw_table(n, raw), costs }
+}
+
+// Retain exact route IDs only when comparing two builds of the same graph.
+// The node count also determines the edge count, including the empty route.
+priv fn check_small(fixture: Small, index: ch_format.Index, record: bool, mut c: Coverage) -> Vec<u32> needs { std.test.Asserts } fails { ch_query.Error } {
+    let n = fixture.g.node_count()
+    let normal = ch_query.Scratch.new(n)
+    let other = ch_query.Scratch.new(n)
+    let output: Vec<u32> = []
+    for u in 0..n.to_u64() {
+        for v in 0..n.to_u64() {
+            let cost = fixture.costs[u * n.to_u64() + v]
+            let meeting = checked_pair(index.view_of(), fixture.table, u.to_u32(), v.to_u32(), cost, mut normal, mut other, mut c)?
+            if record {
+                output.push(meeting)
+                output.push(normal.nodes().len().to_u32())
+                for node in normal.nodes() { output.push(node) }
+                for edge in normal.edges() { output.push(edge) }
+            }
+        }
+    }
+    output
+}
+
+// Insert each new ID in every position. n=0 has one empty permutation.
+priv fn permutations(n: u32) -> Vec<Vec<u32>> {
+    let orders: Vec<Vec<u32>> = [[]]
+    for u in 0..n.to_u64() {
+        let next: Vec<Vec<u32>> = []
+        for order in orders {
+            for pos in 0..=u {
+                let item: Vec<u32> = []
+                for i in 0..=u {
+                    if i == pos { item.push(u.to_u32()) }
+                    else if i < pos { item.push(order[i]) }
+                    else { item.push(order[i - 1]) }
+                }
+                next.push(move item)
+            }
+        }
+        orders = next
+    }
+    orders
+}
+
+priv fn check_orders(fixture: Small, orders: [Vec<u32>], options: ch_prep.Options, mut c: Coverage) needs { std.test.Asserts } fails { ch_prep.Error, ch_format.Error, ch_query.Error } {
+    for order in orders {
+        let index = checked_build(fixture.g, fixture.table, options, order, mut c)?
+        let _ = check_small(fixture, index, false, mut c)?
+    }
+}
+
+@tag("m2-campaign")
+@timeout(ms: 1800000)
+test "M2 exhaustive unit topologies and weighted masks in every order" (seed: u64) {
+    if seed != CAMPAIGN { return }
+    let masks = weighted_masks()
+    assert masks.len() == 46
+    for hops in [8u32, 0u32] {
+        let options = ch_prep.Options { max_hops: hops, max_settled: if hops == 0 { 0 } else { 256 }, check_survivors: true }
+        let unit = Coverage {}
+        let graphs: u64 = 0
+        for n in 0..5u64 {
+            let orders = permutations(n.to_u32())
+            for i in 0..orders.len() {
+                assert orders[i].len() == n
+                for j in 0..i { assert orders[i] != orders[j] }
+            }
+            let bits = if n == 0 { 0u64 } else { n * (n - 1) }
+            for mask in 0..(1u64 << bits) {
+                let fixture = small(n.to_u32(), mask_edges(n.to_u32(), mask, false))?
+                check_orders(fixture, orders, options, mut unit)?
+                graphs += 1
+            }
+        }
+        assert graphs == 4166
+        assert unit.builds == 98698
+        assert unit.pairs == 1576353
+        provide { std.sys.Host } { report("unit", options, unit)? }
+        let weighted = Coverage {}
+        let orders = permutations(4)
+        assert orders.len() == 24
+        for mask in masks {
+            let fixture = small(4, mask_edges(4, mask, true))?
+            check_orders(fixture, orders, options, mut weighted)?
+        }
+        assert weighted.builds == 1104
+        assert weighted.pairs == 17664
+        provide { std.sys.Host } { report("weighted", options, weighted)? }
+    }
+}
+
+priv fn same_index(a: ch_format.Index, b: ch_format.Index) needs { std.test.Asserts } {
+    assert a.original_count == b.original_count
+    assert a.ranks == b.ranks
+    assert a.arcs == b.arcs
+    assert a.forward_offsets == b.forward_offsets
+    assert a.forward_ids == b.forward_ids
+    assert a.backward_offsets == b.backward_offsets
+    assert a.backward_ids == b.backward_ids
+}
+
+// If a missing arc has a cheaper, representable alternative, add it with
+// one extra unit of cost. The tied diamond always supplies such a pair.
+priv fn dominated_edge(base: Small) -> Option<graph_csr.DirectedEdge> {
+    let n = base.g.node_count().to_u64()
+    let id: u64 = 0
+    for i in 0..base.costs.len() {
+        let u = (i / n).to_u32()
+        let v = (i % n).to_u32()
+        if id < base.table.len() && base.table[id].from == u && base.table[id].to == v {
+            id += 1
+        } else if u != v && base.costs[i] < std.u32.MAX.to_u64() {
+            return .Some(arc(u, v, base.costs[i].to_u32() + 1))
+        }
+    }
+    .None
+}
+
+priv struct Generated {
+    priv base: Coverage
+    priv shuffled: Coverage
+    priv relabeled: Coverage
+    priv dominated: Coverage
+    priv forced: Coverage
+}
+
+priv fn generated_hierarchies(seed: u64, options: ch_prep.Options, mut counts: Generated) needs { std.test.Asserts } fails { graph.Error, graph_csr.Error, ch_prep.Error, ch_format.Error, ch_query.Error } {
+    let n = (2 + seed % 11).to_u32()
+    let raw = generated_edges(n, seed)
+    let base = small(n, raw)?
+    let index = checked_build(base.g, base.table, options, [], mut counts.base)?
+    let output = check_small(base, index, true, mut counts.base)?
+
+    let shuffled = small(n, shuffled_edges(raw, seed))?
+    assert shuffled.table == base.table
+    assert shuffled.costs == base.costs
+    let repeat = checked_build(shuffled.g, shuffled.table, options, [], mut counts.shuffled)?
+    same_index(index, repeat)
+    assert check_small(shuffled, repeat, true, mut counts.shuffled)? == output
+
+    let reversed: Vec<graph_csr.DirectedEdge> = []
+    for e in raw { reversed.push(arc(n - 1 - e.from, n - 1 - e.to, e.weight)) }
+    let relabeled = small(n, reversed)?
+    for i in 0..base.costs.len() {
+        assert relabeled.costs[base.costs.len() - 1 - i] == base.costs[i]
+    }
+    let mapped = checked_build(relabeled.g, relabeled.table, options, [], mut counts.relabeled)?
+    let _ = check_small(relabeled, mapped, false, mut counts.relabeled)?
+
+    if dominated_edge(base) is .Some(edge) {
+        let extra = raw.clone()
+        extra.push(edge)
+        let changed = small(n, extra)?
+        assert changed.table.len() == base.table.len() + 1
+        assert changed.costs == base.costs
+        let altered = checked_build(changed.g, changed.table, options, [], mut counts.dominated)?
+        let _ = check_small(changed, altered, false, mut counts.dominated)?
+    }
+
+    // The heuristic often avoids high-degree pivots. Also force an independent
+    // order so that witness-limit coverage includes those contractions.
+    let order: Vec<u32> = []
+    let state = seed % 4294967296
+    for i in 0..n.to_u64() {
+        order.push(i.to_u32())
+        let j = draw(mut state, i + 1)
+        let tmp = order[j]
+        order[j] = order[i]
+        order[i] = tmp
+    }
+    let forced = checked_build(base.g, base.table, options, order, mut counts.forced)?
+    let _ = check_small(base, forced, false, mut counts.forced)?
+}
+
+@tag("m2-campaign")
+@timeout(ms: 1800000)
+test "M2 generated all pairs, reordered input, relabeling and dominated alternatives" (seed: u64) {
+    if seed == CAMPAIGN { check_generated_digest() }
+    for hops in [8u32, 2u32, 3u32, 0u32] {
+        let settled: u32 = if hops == 8 { 256 } else if hops == 0 { 0 } else { 4 }
+        let options = ch_prep.Options { max_hops: hops, max_settled: settled, check_survivors: true }
+        let counts = Generated {
+            base: Coverage {}, shuffled: Coverage {}, relabeled: Coverage {}
+            dominated: Coverage {}, forced: Coverage {}
+        }
+        if seed != CAMPAIGN {
+            generated_hierarchies(seed, options, mut counts)?
+            continue
+        }
+        for i in 0..2000u64 { generated_hierarchies(i, options, mut counts)? }
+        assert counts.base.builds == 2000
+        assert counts.base.pairs == 117853
+        assert counts.forced.builds == 2000
+        assert counts.forced.pairs == 117853
+        assert counts.shuffled.builds == 2000
+        assert counts.shuffled.pairs == 117853
+        assert counts.relabeled.builds == 2000
+        assert counts.relabeled.pairs == 117853
+        assert counts.dominated.builds == 1478
+        assert counts.dominated.pairs == 108100
+        if hops == 2 || hops == 3 {
+            assert counts.base.hop_hits > 0
+            assert counts.base.settlement_hits > 0
+            assert counts.forced.hop_hits > 0
+            assert counts.forced.settlement_hits > 0
+        }
+        provide { std.sys.Host } {
+            report("generated", options, counts.base)?
+            report("shuffled", options, counts.shuffled)?
+            report("relabeled", options, counts.relabeled)?
+            report("dominated", options, counts.dominated)?
+            report("forced", options, counts.forced)?
+        }
+    }
+}
+
+// Keep the one-way attachment at 199. A cheap asymmetric ring through the
+// other leaves makes routes use nested shortcuts instead of the costly hub.
+priv fn linked_hub() -> Vec<graph_csr.DirectedEdge> {
+    let raw: Vec<graph_csr.DirectedEdge> = []
+    for i in 1..200u64 {
+        let u = i.to_u32()
+        raw.push(arc(0, u, 1000))
+        if u == 199 { continue }
+        raw.push(arc(u, 0, 1000))
+        let next = if u == 198 { 1u32 } else { u + 1 }
+        raw.push(arc(u, next, 1))
+        raw.push(arc(next, u, 2))
+    }
+    raw
+}
+
+priv fn check_sample(n: u32, raw: [graph_csr.DirectedEdge], seed: u64, options: ch_prep.Options) -> Coverage needs { std.test.Asserts } fails { graph.Error, graph_csr.Error, ch_prep.Error, ch_format.Error, ch_query.Error } {
+    let table = raw_table(n, raw)
+    let g = graph_csr.build_csr(n, raw)?
+    check_rows(g, n, table)
+    let pkg = package_graph(n, raw)?
+    let selected = sample_vertices(n, seed + n.to_u64())
+    assert selected.len() == 32
+    assert selected[0] == n - 1
+    let c = Coverage {}
+    let index = checked_build(g, table, options, [], mut c)?
+    let normal = ch_query.Scratch.new(n)
+    let other = ch_query.Scratch.new(n)
+    let reachable: u64 = 0
+    for src in selected {
+        let row = checked_row(g, pkg, raw, src)?
+        for dst in selected {
+            let cost = row[dst.to_u64()]
+            let _ = checked_route(g, table, src, dst, cost)?
+            let _ = checked_pair(index.view_of(), table, src, dst, cost, mut normal, mut other, mut c)?
+            if src != dst {
+                assert (cost == std.u64.MAX) == (src == n - 1)
+                if cost != std.u64.MAX { reachable += 1 }
+            }
+        }
+    }
+    assert c.pairs == 1024
+    assert reachable == 31 * 31
+    c
+}
+
+@tag("m2-campaign")
+@timeout(ms: 1800000)
+test "M2 sampled grids, hubs and linked hub" (seed: u64) {
+    if seed != CAMPAIGN { return }
+    let options = ch_prep.Options {}
+    for n in [200u32, 500u32, 2000u32] {
+        for hub in [false, true] {
+            let counts = check_sample(n, large_edges(n, hub), seed, options)?
+            let name = if hub { "hub-$n" } else { "grid-$n" }
+            provide { std.sys.Host } { report(name, options, counts)? }
+        }
+    }
+    let linked = check_sample(200, linked_hub(), seed, options)?
+    assert linked.shortcuts >= 256
+    assert linked.depth >= 2
+    provide { std.sys.Host } { report("linked-200", options, linked)? }
+}

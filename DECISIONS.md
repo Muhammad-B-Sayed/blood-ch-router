@@ -11,5 +11,8 @@
 | D7 | Share immutable records and validated read-only views through `ch_format`. | The builder and both query targets use one layout without linking preprocessing into the browser. |
 | D8 | Store midpoint, two earlier child edge IDs and `u64` cost. Keep superseded records in append order. | Expansion stays unambiguous when a cheaper shortcut replaces an active arc. |
 | D9 | Deliver iterative unpacking and epoch-stamped, preallocated query scratch in M2. | Check correctness and memory use before adding stalling in M3. |
-| D10 | Require identical routes for a fixed index and mode. Check exact costs and valid routes across modes. | Tied shortest routes can differ after relabeling or pruning. |
+| D10 | Require identical routes with strict non-propagating stalling on or off for a fixed complete index. | No optimal prefix can be strictly beaten. Relabeling or changing the order can still change ties. |
 | D11 | Carry a dataset digest and a whole-file checksum in `CH01`. | Detect mismatched coordinates and accidental corruption. Separately test structural validity and missing shortcuts. |
+| D12 | Use ascending external neighbors in M2 and ascending target ranks in CH01. Break heap and meeting ties by external ID in both. | Packed search reads the target, edge ID and cost inline. |
+| D13 | Identify the external-ID bundle separately from the source-ID mapping and whole-file digest. | Different orders can share a dataset but produce different file bytes. |
+| D14 | Report only equivalent workloads in speed comparisons. | The DIMACS files are symmetric, so check direction separately. Stock fast_paths returns a full path. OSRM normally solves a different problem. |

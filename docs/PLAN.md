@@ -7,7 +7,7 @@ The baseline has a forward graph, a scan-based Dijkstra, a query that calls it, 
 **Acceptance rule.** For every valid source and target, match the exact distance on the original directed graph. A finite route must follow original directed edges whose costs sum to that distance.
 
 - Require the same route for a fixed index and query mode across repeated calls, before and after loading, and on native and WebAssembly builds. Shuffling the input or adding equal or heavier parallel edges must preserve canonical IDs, ranks, shortcuts, rows, packed bytes and routes with the same build settings.
-- Require the same cost and independently validate each route after relabeling nodes, adding a dominated non-parallel alternative, changing witness limits or contraction order, or toggling stalling. Map IDs back when relabeling. Equal-cost routes can differ in these comparisons.
+- Require the same cost and independently validate each route after relabeling nodes, adding a dominated non-parallel alternative, changing witness limits or changing contraction order. On a fixed complete hierarchy, strict non-propagating stalling preserves the entire answer including tied routes. Map IDs back when relabeling. Equal-cost routes can differ in these comparisons.
 
 ## Milestone 1. Build an independent reference for every route
 
@@ -57,7 +57,7 @@ Record all three limits with the build settings. The settlement budget does not 
 
 ### 2. Search upward in `ch_query`
 
-Build two CSR tables of edge IDs. Sort each row by strictly ascending neighbor ID. From the source, follow arcs of increasing rank. From the target, reverse decreasing-rank arcs. Keep original orientation for reconstruction. Validate both IDs first. Return the singleton route for equal endpoints before starting either search.
+Build two CSR tables of edge IDs. Sort each typed M2 row by strictly ascending external neighbor ID. M3 packed rows sort by target rank, while the heap and meetings retain external-ID ties. From the source, follow arcs of increasing rank. From the target, reverse decreasing-rank arcs. Keep original orientation for reconstruction. Validate both IDs first. Return the singleton route for equal endpoints before starting either search.
 
 Use two indexed heaps. Pop the smaller `(distance, node_id)` key, forward first on an exact tie. At settlement, before any pruning, compare against the opposite side's current finite label. Minimize the checked pair `(total, meeting_node)`. Relax only on strict improvement. Stop **each side separately** when empty or its minimum exceeds the best finite cost. Keep its labels visible to the other side. Process equality for deterministic ties. Positive costs put each half of any better route within that bound.
 
@@ -94,7 +94,7 @@ The later milestones in [the roadmap](../ARCHITECTURE.md) own the packed loader,
 
 ### M3. Packed, read-only CH01
 
-Write **literal bytes** `43 48 30 31` for `CH01`. Writing today's numeric `CH_MAGIC` as a little-endian integer would produce `10HC`. Follow with fixed-width little-endian version, flags, counts, total byte length and section offsets. Reserve a digest covering the canonical graph and node mapping, shared with the coordinate file, and a whole-file checksum computed with its own field zeroed. Fix exact offsets, algorithms and golden bytes before coding the format.
+Write **literal bytes** `43 48 30 31` for `CH01`. Writing today's numeric `CH_MAGIC` as a little-endian integer would produce `10HC`. Follow with fixed-width little-endian version, flags, counts, total byte length and section offsets. Use the [bundle digest](PACKED_PLAN.md) of canonical external-ID triples, counts, flags, units and coordinate hash, shared with the coordinate file, and a whole-file checksum computed with its own field zeroed. Pin source-ID remapping separately in the manifest. Record the complete file digest too. Fix exact offsets, algorithms and golden bytes before coding the format.
 
 Store ranks, forward and backward row offsets and edge IDs, canonical originals with `u32` weights, then shortcuts with endpoints, midpoint, child IDs and `u64` weights. Originals precede shortcuts in one ID space. The native serializer belongs to `ch_prep`. Use static dispatch through a read-only `ChView` defined by `ch_format`. M2 reads typed arrays. M3 reads validated bytes with explicit little-endian loads, without unsafe casts or a second decoded graph.
 
@@ -104,7 +104,7 @@ Flip each byte of a tiny golden file separately and require rejection. Also reca
 
 ### M4. Regional input and timing
 
-Record the extract's source, license, digest, node mapping, coordinates and integer cost rule. Raise positive travel times that round to zero to one unit before exporting to all engines. Reject invalid raw costs. Freeze one directed graph and query list for Blood, `pkg/graph`, RoutingKit and OSRM. Use a native test target for the locked test-only `graph` package. Verify direction, pair IDs and costs. Check RoutingKit's selected version and keep comparable totals strictly below its infinity value. Exclude an incompatible configuration from speed claims.
+Record the extract's source, license, digest, node mapping, coordinates and integer cost rule. Raise positive travel times that round to zero to one unit before exporting to all engines. Reject invalid raw costs. Freeze one directed graph and query list for Blood, `pkg/graph`, fast_paths and RoutingKit. Include OSRM only if the identical costs, endpoints and routing model can be proved. Use a native test target for the locked test-only `graph` package. Verify direction, pair IDs and costs. Check RoutingKit's selected version and keep comparable totals strictly below its infinity value. Exclude an incompatible configuration from speed claims.
 
 Compare routes with M1 before timing. Report preprocessing, loading, distance and full route costs separately, with cold and warm median, p95, peak memory, build settings and failures. Sub-millisecond routing remains a target until measured.
 

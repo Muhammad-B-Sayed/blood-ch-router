@@ -1,0 +1,202 @@
+namespace ch_query
+
+priv fn checked_row(g: graph_csr.CsrGraph, pkg: graph.DiGraph<(), u64>, raw: [graph_csr.DirectedEdge], src: u32) -> Vec<u64> needs { std.test.Asserts } fails { graph.Error, graph_csr.Error } {
+    let expected = package_row(pkg, src)?
+    let row = graph_csr.distances(g, src)?
+    assert expected.len() == g.node_count().to_u64()
+    assert valid_labels(raw, src, expected)
+    assert row == expected
+    assert valid_labels(raw, src, row)
+    row
+}
+
+priv fn checked_route(g: graph_csr.CsrGraph, table: [graph_csr.DirectedEdge], src: u32, dst: u32, expected: u64) -> graph_csr.Route needs { std.test.Asserts } fails { graph_csr.Error } {
+    let route = graph_csr.dijkstra(g, src, dst)?
+    assert route.distance == expected
+    assert valid_route(table, g.node_count(), src, dst, route.distance, route.nodes, route.edges)
+    route
+}
+
+priv fn all_pairs(n: u32, raw: [graph_csr.DirectedEdge]) -> Vec<graph_csr.Route> needs { std.test.Asserts } fails { graph.Error, graph_csr.Error } {
+    let table = raw_table(n, raw)
+    let g = graph_csr.build_csr(n, raw)?
+    check_rows(g, n, table)
+    let pkg = package_graph(n, raw)?
+    assert pkg.node_count() == n.to_u64()
+    assert pkg.edge_count() == raw.len()
+    let routes: Vec<graph_csr.Route> = []
+    for u in 0..n.to_u64() {
+        let row = checked_row(g, pkg, raw, u.to_u32())?
+        for v in 0..n.to_u64() {
+            assert graph_csr.dijkstra_simple(g, u.to_u32(), v.to_u32())? == row[v]
+            routes.push(checked_route(g, table, u.to_u32(), v.to_u32(), row[v])?)
+        }
+    }
+    assert routes.len() == n.to_u64() * n.to_u64()
+    routes
+}
+
+priv fn generated_case(seed: u64) -> u64 needs { std.test.Asserts } fails { graph.Error, graph_csr.Error } {
+    let n = (2 + seed % 11).to_u32()
+    let raw = generated_edges(n, seed)
+    let baseline = all_pairs(n, raw)?
+    let shuffled = shuffled_edges(raw, seed)
+    assert raw_table(n, shuffled) == raw_table(n, raw)
+    let repeated = all_pairs(n, shuffled)?
+    for i in 0..baseline.len() {
+        assert repeated[i].distance == baseline[i].distance
+        assert repeated[i].nodes == baseline[i].nodes
+        assert repeated[i].edges == baseline[i].edges
+    }
+    // The tied diamond family omits 0 -> 3 but already has cost two.
+    if seed % 6 == 0 && n >= 4 {
+        let extra = raw.clone()
+        extra.push(arc(0, 3, 3))
+        let dominated = all_pairs(n, extra)?
+        for i in 0..baseline.len() {
+            assert dominated[i].distance == baseline[i].distance
+        }
+    }
+    let reversed: Vec<graph_csr.DirectedEdge> = []
+    for e in raw {
+        reversed.push(arc(n - 1 - e.from, n - 1 - e.to, e.weight))
+    }
+    let relabeled = all_pairs(n, reversed)?
+    // Reversing both axes of a row-major matrix reverses its flat indices.
+    for i in 0..baseline.len() {
+        assert relabeled[baseline.len() - 1 - i].distance == baseline[i].distance
+    }
+    baseline.len()
+}
+
+test "M1 directed canaries and dominated nonparallel alternative" {
+    for first in [1u32, 10u32] {
+        let raw: Vec<graph_csr.DirectedEdge> = [arc(0, 1, first), arc(0, 1, 11 - first), arc(1, 1, 4), arc(1, 2, 5)]
+        let baseline = all_pairs(3, raw)?
+        assert baseline[2].distance == 6
+        assert baseline[6].distance == std.u64.MAX
+        raw.push(arc(0, 2, 7))
+        let alternative = all_pairs(3, raw)?
+        for i in 0..baseline.len() { assert alternative[i].distance == baseline[i].distance }
+    }
+    let routes = all_pairs(3, [arc(0, 1, std.u32.MAX), arc(1, 2, std.u32.MAX)])?
+    assert routes[2].distance == 8589934590u64
+    let singleton = all_pairs(1, [arc(0, 0, 5)])?
+    assert singleton[0].distance == 0
+}
+
+// The normal 0..7 seed sweep stays small. Select the full native run explicitly
+// with --seed 20261227. Any other seed replays just that generated case.
+priv const CAMPAIGN: u64 = 20261227
+
+@tag("m1-campaign")
+@timeout(ms: 180000)
+test "M1 exhaustive unit topologies and weighted masks" (seed: u64) {
+    if seed != CAMPAIGN {
+        let _ = all_pairs(3, mask_edges(3, seed % 64, true))?
+        return
+    }
+    let bytes: Vec<u8> = []
+    let count: u64 = 0
+    for n in 0..5u64 {
+        let bits = if n == 0 { 0u64 } else { n * (n - 1) }
+        for mask in 0..(1u64 << bits) {
+            let routes = all_pairs(n.to_u32(), mask_edges(n.to_u32(), mask, false))?
+            for route in routes {
+                bytes.push(if route.distance == std.u64.MAX { 255u8 } else { route.distance.to_u8() })
+            }
+            count += 1
+        }
+    }
+    assert count == 4166
+    assert bytes.len() == 66129
+    assert std.crypto.sha256(bytes) == [
+        0x87u8, 0x22, 0x0c, 0x3a, 0x81, 0x2d, 0x2a, 0xc5,
+        0x7d, 0xe8, 0xa1, 0xdb, 0x3d, 0x96, 0x0b, 0xe8,
+        0x3c, 0xcb, 0x7f, 0xac, 0x66, 0x2c, 0x28, 0xa3,
+        0x1b, 0x28, 0xfa, 0xbf, 0x36, 0x32, 0xfc, 0xe7,
+    ]
+    let masks = weighted_masks()
+    assert masks.len() == 46
+    let pairs: u64 = 0
+    for mask in masks {
+        let routes = all_pairs(4, mask_edges(4, mask, true))?
+        pairs += routes.len()
+    }
+    assert pairs == 736
+}
+
+@tag("m1-campaign")
+@timeout(ms: 180000)
+test "M1 generated all pairs, shuffles and node relabeling" (seed: u64) {
+    if seed != CAMPAIGN {
+        let _ = generated_case(seed)?
+        return
+    }
+    // Freeze the raw inputs before querying. Each case is n, edge count and
+    // triples in insertion order, all little-endian u32. The first edge has
+    // a distinct weight per seed, so none of these graphs can coincide.
+    let input = std.bytes.Bytes.new()
+    for i in 0..2000u64 {
+        let n = (2 + i % 11).to_u32()
+        let raw = generated_edges(n, i)
+        assert raw[0] == arc(1, 0, i.to_u32() + 1)
+        input.push_u32_le(n)
+        input.push_u32_le(raw.len().to_u32())
+        for e in raw {
+            input.push_u32_le(e.from)
+            input.push_u32_le(e.to)
+            input.push_u32_le(e.weight)
+        }
+    }
+    assert std.crypto.sha256(input.view_of()) == [
+        0x45u8, 0xb2, 0x96, 0x62, 0x67, 0xda, 0xd5, 0x1e,
+        0x76, 0x55, 0xd2, 0x28, 0x81, 0xed, 0x6d, 0x88,
+        0x13, 0x35, 0x33, 0x14, 0x4c, 0xc4, 0x76, 0xfc,
+        0xdc, 0x6f, 0xba, 0x8f, 0x3a, 0xf3, 0xf6, 0x6e,
+    ]
+    let pairs: u64 = 0
+    for i in 0..2000u64 {
+        pairs += generated_case(i)?
+    }
+    assert pairs == 117853
+}
+
+@tag("m1-campaign")
+@timeout(ms: 180000)
+test "M1 larger grids and hubs" (seed: u64) {
+    if seed != CAMPAIGN {
+        let raw = large_edges(8, seed % 2 == 0)
+        let pkg = package_graph(8, raw)?
+        let g = graph_csr.build_csr(8, raw)?
+        let _ = checked_row(g, pkg, raw, (seed % 8).to_u32())?
+        return
+    }
+    for n in [200u32, 500u32, 2000u32] {
+        for hub in [false, true] {
+            let raw = large_edges(n, hub)
+            let table = raw_table(n, raw)
+            let g = graph_csr.build_csr(n, raw)?
+            check_rows(g, n, table)
+            let pkg = package_graph(n, raw)?
+            let selected = sample_vertices(n, seed + n.to_u64())
+            assert selected.len() == 32
+            let pairs: u64 = 0
+            let reachable: u64 = 0
+            for src in selected {
+                let row = checked_row(g, pkg, raw, src)?
+                for dst in selected {
+                    let cost = row[dst.to_u64()]
+                    let _ = checked_route(g, table, src, dst, cost)?
+                    pairs += 1
+                    if src != dst {
+                        assert (cost == std.u64.MAX) == (src == n - 1)
+                        if cost != std.u64.MAX { reachable += 1 }
+                    }
+                }
+            }
+            assert pairs == 1024
+            assert reachable == 31 * 31
+        }
+    }
+}

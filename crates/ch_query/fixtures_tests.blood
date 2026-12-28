@@ -1,0 +1,125 @@
+namespace ch_query
+
+priv fn mask_edges(n: u32, mask: u64, weighted: bool) -> Vec<graph_csr.DirectedEdge> {
+    let raw: Vec<graph_csr.DirectedEdge> = []
+    let i: u64 = 0
+    for u in 0..n.to_u64() {
+        for v in 0..n.to_u64() {
+            if u == v { continue }
+            if (mask & (1u64 << i)) != 0 {
+                let w = if weighted { 1 + (7 * i + mask) % 11 } else { 1u64 }
+                raw.push(arc(u.to_u32(), v.to_u32(), w.to_u32()))
+            }
+            i += 1
+        }
+    }
+    raw
+}
+
+priv fn weighted_masks() -> Vec<u64> {
+    let result: Vec<u64> = []
+    for count in 0..13u64 {
+        let group: Vec<u64> = []
+        for mask in 0..4096u64 {
+            let bits: u64 = 0
+            for i in 0..12u64 { bits += (mask >> i) & 1 }
+            if bits == count { group.push(mask) }
+        }
+        for k in 0..4u64 {
+            let m = group[k * (group.len() - 1) / 3]
+            if !result.contains(m) { result.push(m) }
+        }
+    }
+    result
+}
+
+// Fixture v1. All arithmetic fits in u64. Scale the high bits instead of
+// taking the low bits of the LCG for small choices.
+priv fn draw(mut state: u64, bound: u64) -> u64 {
+    state = (1664525 * state + 1013904223) % 4294967296
+    state * bound / 4294967296
+}
+
+priv fn generated_edges(n: u32, seed: u64) -> Vec<graph_csr.DirectedEdge> {
+    let raw: Vec<graph_csr.DirectedEdge> = []
+    let state = seed % 4294967296
+    let density = 8 + 20 * (seed % 5)
+    let family = seed % 6
+    // A distinct asymmetric cost per seed, including on two-node graphs.
+    raw.push(arc(1, 0, (seed % 4294967295 + 1).to_u32()))
+    if family == 0 && n >= 4 {
+        raw.push(arc(0, 1, 1))
+        raw.push(arc(0, 2, 1))
+        raw.push(arc(1, 3, 1))
+        raw.push(arc(2, 3, 1))
+    }
+    for a in 0..n.to_u64() {
+        for b in 0..n.to_u64() {
+            let u = a.to_u32()
+            let v = b.to_u32()
+            if u == 1 && v == 0 { continue }
+            if family == 0 && n >= 4 && u == 0 && v == 3 { continue }
+            if family == 1 && n >= 3 && (u == n - 1 || v == n - 1) { continue }
+            if family == 2 && n >= 4 && (u < n / 2) != (v < n / 2) { continue }
+            if family == 3 && n >= 3 && u == n - 1 { continue }
+            if draw(mut state, 100) >= density { continue }
+            let w: u32 = match draw(mut state, 5) {
+                0 => 1
+                1 => 2
+                2 => std.u32.MAX
+                _ => (1 + draw(mut state, 4294967295)).to_u32()
+            }
+            let order = draw(mut state, 8)
+            if order == 0 { raw.push(arc(u, v, std.u32.MAX)) }
+            raw.push(arc(u, v, w))
+            if order == 1 { raw.push(arc(u, v, 1)) }
+        }
+    }
+    raw
+}
+
+priv fn shuffled_edges(raw: [graph_csr.DirectedEdge], seed: u64) -> Vec<graph_csr.DirectedEdge> {
+    let result: Vec<graph_csr.DirectedEdge> = []
+    for e in raw {
+        result.push(e)
+        result.push(e)
+        if e.weight < std.u32.MAX { result.push(arc(e.from, e.to, e.weight + 1)) }
+    }
+    let state = seed % 4294967296
+    for i in 1..result.len() {
+        let j = draw(mut state, i + 1)
+        let tmp = result[i]
+        result[i] = result[j]
+        result[j] = tmp
+    }
+    result
+}
+
+// Leave the final vertex as a sink. All earlier vertices form a single SCC.
+priv fn large_edges(n: u32, hub: bool) -> Vec<graph_csr.DirectedEdge> {
+    let width: u32 = if n == 200 { 20 } else if n == 500 { 25 } else { 50 }
+    let raw: Vec<graph_csr.DirectedEdge> = []
+    for i in 1..n.to_u64() {
+        let u = i.to_u32()
+        if hub || u % width != 0 {
+            let prev = if hub { 0u32 } else { u - 1 }
+            raw.push(arc(prev, u, 1 + u % 5))
+            if u < n - 1 { raw.push(arc(u, prev, 1 + u % 7)) }
+        }
+        if !hub && u >= width {
+            raw.push(arc(u - width, u, 2))
+            if u < n - 1 { raw.push(arc(u, u - width, 3)) }
+        }
+    }
+    raw
+}
+
+priv fn sample_vertices(n: u32, seed: u64) -> Vec<u32> {
+    let result: Vec<u32> = [n - 1]
+    let state = seed
+    while result.len() < 32 {
+        let u = draw(mut state, n.to_u64() - 1).to_u32()
+        if !result.contains(u) { result.push(u) }
+    }
+    result
+}

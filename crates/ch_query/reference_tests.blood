@@ -1,0 +1,179 @@
+namespace ch_query
+
+// Test-only reference. Keep the input order, loops and all parallel edges here.
+priv fn arc(u: u32, v: u32, w: u32) -> graph_csr.DirectedEdge {
+    graph_csr.DirectedEdge { from: u, to: v, weight: w }
+}
+
+priv fn package_graph(n: u32, raw: [graph_csr.DirectedEdge]) -> graph.DiGraph<(), u64> fails { graph.Error, graph_csr.Error } {
+    let g = graph.DiGraph.new<(), u64>()
+    for _ in 0..n.to_u64() {
+        let _ = g.add_node(())?
+    }
+    for e in raw {
+        if e.weight == 0 { fail graph_csr.Error.ZeroWeight {} }
+        let _ = g.add_edge(graph.NodeId.from_u32(e.from), graph.NodeId.from_u32(e.to), e.weight.to_u64())?
+    }
+    g
+}
+
+priv fn package_row(g: graph.DiGraph<(), u64>, src: u32) -> Vec<u64> fails { graph.Error } {
+    let paths = g.dijkstra_u64(graph.NodeId.from_u32(src))?
+    let row = Vec.with_capacity<u64>(g.node_count())
+    for v in 0..g.node_count() {
+        row.push(paths.distance(graph.NodeId.from_u32(v.to_u32())) ?? std.u64.MAX)
+    }
+    row
+}
+
+// The package distance accessor alone would silently turn an invalid target into infinity.
+priv fn package_pair(g: graph.DiGraph<(), u64>, src: u32, dst: u32) -> u64 fails { graph.Error } {
+    if dst.to_u64() >= g.node_count() {
+        fail graph.Error.InvalidNode { node: graph.NodeId.from_u32(dst), node_count: g.node_count() }
+    }
+    let row = package_row(g, src)?
+    row[dst.to_u64()]
+}
+
+// Dense scratch only in these bounded fixtures (at most 2000 x 2000 u32s).
+// No sorting or CSR code shared with the implementation. Zero means absent.
+priv fn raw_table(n: u32, raw: [graph_csr.DirectedEdge]) -> Vec<graph_csr.DirectedEdge> {
+    let size = n.to_u64()
+    let costs = Vec.filled<u32>(size * size, 0)
+    for e in raw {
+        if e.from != e.to {
+            let i = e.from.to_u64() * size + e.to.to_u64()
+            if costs[i] == 0 || e.weight < costs[i] { costs[i] = e.weight }
+        }
+    }
+    let table: Vec<graph_csr.DirectedEdge> = []
+    for i in 0..costs.len() {
+        if costs[i] != 0 {
+            table.push(arc((i / size).to_u32(), (i % size).to_u32(), costs[i]))
+        }
+    }
+    table
+}
+
+priv fn check_rows(g: graph_csr.CsrGraph, n: u32, table: [graph_csr.DirectedEdge]) needs { std.test.Asserts } {
+    assert g.node_count() == n
+    assert g.edges().len() == table.len()
+    let in_pos = Vec.filled<u64>(n.to_u64(), 0)
+    let id: u64 = 0
+    for u in 0..n.to_u64() {
+        let out = g.outgoing(u.to_u32())
+        let pos: u64 = 0
+        while id < table.len() && table[id].from.to_u64() == u {
+            let e = table[id]
+            assert g.edges()[id] == e
+            assert pos < out.len()
+            assert out[pos].to_u64() == id
+            let incoming = g.incoming(e.to)
+            let v = e.to.to_u64()
+            assert in_pos[v] < incoming.len()
+            assert incoming[in_pos[v]].to_u64() == id
+            in_pos[v] += 1
+            pos += 1
+            id += 1
+        }
+        assert out.len() == pos
+    }
+    assert id == table.len()
+    for v in 0..n.to_u64() {
+        assert g.incoming(v.to_u32()).len() == in_pos[v]
+    }
+}
+
+// Triangle inequalities bound every possible path from below. A tight incoming
+// edge at each finite non-source proves a path exists by strict descent to zero.
+priv fn valid_labels(raw: [graph_csr.DirectedEdge], src: u32, d: [u64]) -> bool {
+    if src.to_u64() >= d.len() || d[src.to_u64()] != 0 { return false }
+    let tight = Vec.filled<bool>(d.len(), false)
+    tight[src.to_u64()] = true
+    for e in raw {
+        let a = d[e.from.to_u64()]
+        let b = d[e.to.to_u64()]
+        if a == std.u64.MAX { continue }
+        if b == std.u64.MAX { return false }
+        if b > a {
+            if b - a > e.weight.to_u64() { return false }
+            if b - a == e.weight.to_u64() { tight[e.to.to_u64()] = true }
+        }
+    }
+    for i in 0..d.len() {
+        if d[i] != std.u64.MAX && !tight[i] { return false }
+    }
+    true
+}
+
+priv fn valid_route(table: [graph_csr.DirectedEdge], n: u32, src: u32, dst: u32, distance: u64, nodes: [u32], ids: [u32]) -> bool {
+    if src >= n || dst >= n { return false }
+    if distance == std.u64.MAX { return nodes.len() == 0 && ids.len() == 0 }
+    if nodes.len() != ids.len() + 1 || nodes.len() > n.to_u64() { return false }
+    if nodes[0] != src || nodes[ids.len()] != dst { return false }
+    let seen = Vec.filled<bool>(n.to_u64(), false)
+    seen[src.to_u64()] = true
+    let cost: u64 = 0
+    for i in 0..ids.len() {
+        let id = ids[i].to_u64()
+        let v = nodes[i + 1]
+        if id >= table.len() || v >= n || seen[v.to_u64()] { return false }
+        let e = table[id]
+        if e.from != nodes[i] || e.to != v || cost >= std.u64.MAX - e.weight.to_u64() { return false }
+        cost += e.weight.to_u64()
+        seen[v.to_u64()] = true
+    }
+    cost == distance
+}
+
+test "M1 certificates reject false labels and bad original edge IDs" {
+    let raw = [arc(0, 1, 2), arc(0, 1, 8), arc(1, 0, 1), arc(1, 2, 5)]
+    let table = raw_table(4, raw)
+    let inf = std.u64.MAX
+    assert valid_labels(raw, 0, [0u64, 2, 7, inf])
+    assert !valid_labels(raw, 0, [1u64, 2, 7, inf])
+    assert !valid_labels(raw, 0, [0u64, 2, inf, inf])
+    assert !valid_labels(raw, 0, [0u64, 2, 8, inf])
+    assert !valid_labels(raw, 0, [0u64, 2, 6, inf])
+    assert !valid_labels(raw, 0, [0u64, 2, 7, 0])
+    assert valid_route(table, 4, 0, 2, 7, [0u32, 1, 2], [0u32, 2])
+    assert !valid_route(table, 4, 0, 2, 7, [0u32, 1, 2], [0u32, 1])
+    assert !valid_route(table, 4, 0, 2, 7, [0u32, 1, 2], [0u32, 3])
+    assert !valid_route(table, 4, 0, 2, 13, [0u32, 1, 2], [0u32, 2])
+    assert !valid_route(table, 4, 0, 1, 5, [0u32, 1, 0, 1], [0u32, 1, 0])
+    assert !valid_route(table, 4, 1, 0, 2, [1u32, 0], [0u32])
+    assert !valid_route(table, 4, 3, 0, inf, [3u32], [])
+    assert valid_route(table, 4, 3, 3, 0, [3u32], [])
+}
+
+test "M1 package adapter rejects invalid inputs separately from unreachable" {
+    let empty = package_graph(0, [])?
+    let g = package_graph(1, [arc(0, 0, 1)])?
+    assert (try package_pair(empty, 0, 0)).is_err()
+    assert (try package_pair(g, 0, 1)).is_err()
+    assert (try package_pair(g, 1, 0)).is_err()
+    assert (try package_pair(g, 1, 1)).is_err()
+    assert package_pair(g, 0, 0)? == 0
+    for bad in [arc(0, 1, 1), arc(1, 0, 1), arc(1, 1, 1), arc(0, 0, 0)] {
+        let result: Option<graph.DiGraph<(), u64>> = try package_graph(1, [bad])
+        assert result.is_none()
+    }
+}
+
+test "M1 package canaries keep raw parallels, loops, direction and wide costs" {
+    assert graph_csr.INF_DIST == std.u64.MAX
+    for first in [1u32, 10u32] {
+        let raw = [arc(0, 1, first), arc(0, 1, 11 - first), arc(1, 1, 4), arc(1, 2, 5)]
+        let g = package_graph(3, raw)?
+        assert g.edge_count() == 4
+        assert g.out_degree(graph.NodeId.from_u32(0))? == 2
+        assert g.in_degree(graph.NodeId.from_u32(1))? == 3
+        assert package_pair(g, 0, 2)? == 6
+        assert package_pair(g, 2, 0)? == std.u64.MAX
+        assert raw_table(3, raw) == [arc(0, 1, 1), arc(1, 2, 5)]
+    }
+    let raw = [arc(0, 1, std.u32.MAX), arc(1, 2, std.u32.MAX)]
+    let g = package_graph(3, raw)?
+    assert package_pair(g, 0, 1)? == 4294967295u64
+    assert package_pair(g, 0, 2)? == 8589934590u64
+}

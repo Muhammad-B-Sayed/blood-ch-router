@@ -119,11 +119,20 @@ test "M1 exhaustive unit topologies and weighted masks" (seed: u64) {
     let masks = weighted_masks()
     assert masks.len() == 46
     let pairs: u64 = 0
+    let decreases: u64 = 0
     for mask in masks {
-        let routes = all_pairs(4, mask_edges(4, mask, true))?
+        let raw = mask_edges(4, mask, true)
+        let routes = all_pairs(4, raw)?
+        let g = graph_csr.build_csr(4, raw)?
+        for src in 0..4u64 {
+            let count: u64 = 0
+            let _ = graph_csr.measured_distances(g, src.to_u32(), mut count)?
+            decreases += count
+        }
         pairs += routes.len()
     }
     assert pairs == 736
+    assert decreases > 0
 }
 
 @tag("m1-campaign")

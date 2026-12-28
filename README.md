@@ -15,3 +15,5 @@ Run `./tools/verify` from a normal shell on the shared host. It checks load, obt
 The [plan](docs/PLAN.md) and [verification design](docs/VERIFICATION.md) distinguish the M1 and M2 checks from packed file loading, stalling, regional benchmarks and the map demo. Sub-millisecond routing is a target pending measurements.
 
 Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.
+
+The full M1 campaign uses seed `20261227` to select 4,166 unit graphs, 46 weighted masks, 2,000 fixed generated graphs and six larger graphs. The verifier also freezes another 2,000 cases in development, integration and held-out groups of 1,200, 400 and 400. The seed ranges stay outside the checkout under `$XDG_STATE_HOME/blood-ch-router/split-v1`, defaulting to `~/.local/state/blood-ch-router/split-v1`. The log identifies each range by digest.

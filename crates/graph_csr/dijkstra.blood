@@ -34,7 +34,7 @@ pub fn dijkstra_simple(g: CsrGraph, src: u32, dst: u32) -> u64 fails { Error } {
     dist[dst.to_u64()]
 }
 
-priv fn search(g: CsrGraph, src: u32, stop: u32) -> Vec<Label> {
+priv fn search(g: CsrGraph, src: u32, stop: u32, mut decreases: u64) -> Vec<Label> {
     let n = g.n.to_u64()
     let labels = Vec.filled<Label>(n, empty_label())
     let heap = Vec.filled<u32>(n, 0)
@@ -49,6 +49,8 @@ priv fn search(g: CsrGraph, src: u32, stop: u32) -> Vec<Label> {
         for id in g.outgoing(u) {
             let e = g.original[id.to_u64()]
             let candidate = add_distance(d, e.weight.to_u64())
+            let previous = keys[e.to.to_u64()].distance
+            if previous != INF_DIST && candidate < previous { decreases += 1 }
             size = offer(mut keys, mut queue, size, 1, e.to, candidate, id)
         }
     }
@@ -56,8 +58,15 @@ priv fn search(g: CsrGraph, src: u32, stop: u32) -> Vec<Label> {
 }
 
 pub fn distances(g: CsrGraph, src: u32) -> Vec<u64> fails { Error } {
+    let decreases: u64 = 0
+    measured_distances(g, src, mut decreases)?
+}
+
+/// Count improvements of already queued labels, excluding first discoveries.
+pub fn measured_distances(g: CsrGraph, src: u32, mut decreases: u64) -> Vec<u64> fails { Error } {
     if src >= g.n { fail .InvalidNode }
-    let labels = search(g, src, NO_ID)
+    decreases = 0
+    let labels = search(g, src, NO_ID, mut decreases)
     let result = Vec.with_capacity<u64>(labels.len())
     for label in labels { result.push(label.distance) }
     move result
@@ -66,7 +75,8 @@ pub fn distances(g: CsrGraph, src: u32) -> Vec<u64> fails { Error } {
 pub fn dijkstra(g: CsrGraph, src: u32, dst: u32) -> Route fails { Error } {
     if src >= g.n || dst >= g.n { fail .InvalidNode }
     if src == dst { return Route { distance: 0, nodes: [src], edges: [] } }
-    let labels = search(g, src, dst)
+    let decreases: u64 = 0
+    let labels = search(g, src, dst, mut decreases)
     let distance = labels[dst.to_u64()].distance
     if distance == INF_DIST { return Route { distance, nodes: [], edges: [] } }
     let edges: Vec<u32> = []

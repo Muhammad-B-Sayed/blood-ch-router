@@ -3,9 +3,10 @@ Package {
     version: "0.1.0"
     caps: []
     ffi: Ffi {
-        symbols: ["ch_kernel_magic"]
+        symbols: ["ch_kernel_magic", "ch_layout_ok", "ch_validate", "ch_route"]
     }
     deps: [
+        Dep { name: "graph_csr", caps: [] }
         Dep { name: "ch_format", caps: [] }
         Dep { name: "ch_query", caps: [] }
     ]

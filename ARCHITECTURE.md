@@ -1,8 +1,8 @@
 # Router architecture
 
-## Target crate dependencies
+## Crate dependencies
 
-The baseline has five crates. Add `ch_format` at the M1 to M2 boundary before implementing contraction. Keep all library crates at `caps: []`. Only the native CLI uses Stdio, Fs and Clock.
+The six crates share one hierarchy layout in `ch_format`. All library crates have `caps: []`. Only the native CLI uses Stdio, Fs and Clock in production.
 
 | Crate | Direct production dependencies in this workspace | Responsibility |
 |---|---|---|
@@ -10,10 +10,10 @@ The baseline has five crates. Add `ch_format` at the M1 to M2 boundary before im
 | `ch_format` | None | Hierarchy records, rank and row layout, `CH01` constants, read-only access and validation |
 | `ch_prep` | `graph_csr`, `ch_format` | Native ordering, witness search, shortcut construction and serialization |
 | `ch_query` | `graph_csr`, `ch_format` | Heap reuse, upward searches, bounded unpacking and optional stalling |
-| `wasm_kernel` | `ch_format`, `ch_query` | Freestanding exports for loading, querying and releasing an index |
+| `wasm_kernel` | `ch_format`, `ch_query`, `graph_csr` | Freestanding exports use the same in-memory records and heap labels as native queries |
 | `cli` | `graph_csr`, `ch_format`, `ch_prep`, `ch_query` | Regional input, native preparation, integration tests and timing |
 
-`ch_query` hosts M1 parity tests with its existing `graph` and `verify` test dependencies. Give `cli` those same two test dependencies for M2. Remove both direct references to `ch_prep` in the query and WebAssembly manifests. Move the magic constant to `ch_format`. The kernel must have no path to the builder. Production queries cannot call a Dijkstra fallback.
+The M1 parity tests started in `ch_query`. M2 runs both parity suites in `cli` to keep one copy of the raw graph generator and independent result checks. Only tests use `graph` and `verify`. Neither the kernel nor the query library links the builder. The kernel names `graph_csr.Label` directly for its mutable work buffers because the pinned compiler rejects a plain type alias. Production queries cannot call a Dijkstra fallback.
 
 ## Checkpoints and delivery order
 

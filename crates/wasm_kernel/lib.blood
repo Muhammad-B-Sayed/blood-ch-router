@@ -8,3 +8,90 @@ pub fn ch_kernel_magic() -> u32 {
 test "wasm_kernel magic matches ch_format" {
     assert ch_kernel_magic() == ch_format.CH_MAGIC
 }
+
+/// Check the host's record strides before it constructs any typed slices.
+/// These are in-memory C records with tail padding, not packed CH01 bytes.
+@export("ch_layout_ok")
+pub fn ch_layout_ok() -> u32 {
+    if std.mem.size_of<ch_format.Arc>() == 32 && std.mem.align_of<ch_format.Arc>() == 8 &&
+        std.mem.size_of<graph_csr.Label>() == 24 && std.mem.align_of<graph_csr.Label>() == 8 {
+        return 1
+    }
+    0
+}
+
+priv const OK: u32 = 1
+priv const UNREACHABLE: u32 = 2
+priv const INVALID_NODE: u32 = 3
+priv const CAPACITY: u32 = 4
+priv const BAD_INDEX: u32 = 5
+
+/// The host checks all address ranges before entry and validates each index
+/// once. It keeps the six index slices immutable for the lifetime of the arena.
+@export("ch_validate")
+pub fn ch_validate(
+    original_count: u32, ranks: [u32], arcs: [ch_format.Arc],
+    forward_offsets: [u32], forward_ids: [u32], backward_offsets: [u32], backward_ids: [u32],
+) -> u32 {
+    let index = ch_format.IndexView {
+        original_count, ranks, arcs, forward_offsets, forward_ids, backward_offsets, backward_ids
+    }
+    if (try ch_format.validate(index)) is .Err(_) { return BAD_INDEX }
+    OK
+}
+
+priv fn status(error: ch_query.Error) -> u32 {
+    match error {
+        .InvalidNode => INVALID_NODE
+        .Capacity => CAPACITY
+        .BadIndex => BAD_INDEX
+        .Repeat => 6
+        .StackLimit => 7
+        .VisitLimit => 8
+        .ChainLimit => 9
+        .NodeLimit => 10
+        .EdgeLimit => 11
+    }
+}
+
+/// Use the validated index and disjoint, initially zeroed scratch. Header
+/// words are distance, meeting node, node count and edge count. Only OK
+/// publishes a path. Zero is reserved for a trap at the native boundary.
+@export("ch_route")
+pub fn ch_route(
+    original_count: u32, ranks: [u32], arcs: [ch_format.Arc],
+    forward_offsets: [u32], forward_ids: [u32], backward_offsets: [u32], backward_ids: [u32],
+    src: u32, dst: u32, mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],
+    mut f_heap: [u32], mut b_heap: [u32], mut chain: [u32], mut stack: [u32],
+    mut emitted: [u32], mut epoch: [u32], mut nodes: [u32], mut edges: [u32], mut header: [u64],
+) -> u32 {
+    if header.len() < 4 {
+        for i in 0..header.len() { header[i] = 0 }
+        return CAPACITY
+    }
+    header[0] = ch_format.INF_DIST
+    header[1] = ch_format.NO_ID.to_u64()
+    header[2] = 0
+    header[3] = 0
+    let index = ch_format.IndexView {
+        original_count, ranks, arcs, forward_offsets, forward_ids, backward_offsets, backward_ids
+    }
+    let result = try ch_query.run(index, src, dst, mut forward, mut backward, mut f_heap,
+        mut b_heap, mut chain, mut stack, mut emitted, mut epoch, mut nodes, mut edges,
+        ch_query.Options {})
+    match result {
+        .Err(error) => status(error)
+        .Ok(answer) => {
+            if answer.distance == ch_format.INF_DIST { return UNREACHABLE }
+            header[0] = answer.distance
+            header[1] = answer.meeting.to_u64()
+            header[2] = answer.node_count.to_u64()
+            header[3] = answer.edge_count.to_u64()
+            OK
+        }
+    }
+}
+
+test "host record strides and alignment match the native target" {
+    assert ch_layout_ok() == 1
+}

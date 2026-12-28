@@ -24,7 +24,7 @@ expected = {
     "graph_csr": set(),
     "ch_query": {"ch_format", "graph_csr"},
     "ch_prep": {"ch_format", "graph_csr"},
-    "wasm_kernel": {"ch_format", "ch_query"},
+    "wasm_kernel": {"ch_format", "ch_query", "graph_csr"},
     "cli": {"ch_format", "graph_csr", "ch_query", "ch_prep"},
 }
 if deps != expected:

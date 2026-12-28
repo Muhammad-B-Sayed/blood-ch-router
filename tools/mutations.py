@@ -76,13 +76,14 @@ CASES = {
         "ch_query/packed.blood", "node < best.meeting", "rank < g.rank(best.meeting)",
         "packed meeting uses external ties",
     ),
-    "packed-equal-stall": (
-        "ch_query/packed.blood", "labels[v].distance,weight) < dist", "labels[v].distance,weight) <= dist",
-        "packed stalls use strict improvement",
+    "packed-drop-stalled": (
+        "ch_query/packed.blood", "return len\n            }\n        }\n    }\n    let row",
+        "labels[i].epoch = 0\n                return len\n            }\n        }\n    }\n    let row",
+        "packed stalled labels remain usable",
     ),
-    "packed-stall-row": (
-        "ch_query/packed.blood", "g.row(rank,!reverse)", "g.row(rank,reverse)",
-        "packed stalls use opposite rows",
+    "packed-skip-identity": (
+        "ch_format/packed.blood","!data[104..136].eq(bundle_digest(data,info)) ||", "false ||",
+        "packed integrity failures",
     ),
     "packed-no-stall": (
         "ch_query/packed.blood", "if mode.stall {", "if mode.stall && dist == std.u64.MAX {",
@@ -150,6 +151,38 @@ CASES = {
     ),
 }
 
+for direction, applies in (("forward", "!reverse"), ("backward", "reverse")):
+    compare = "graph_csr.add_distance(labels[v].distance,weight)"
+    CASES[f"packed-equal-{direction}"] = (
+        "ch_query/packed.blood", f"{compare} < dist",
+        f"{compare} < dist || ({applies} && {compare} == dist)", "packed stalls use strict improvement",
+    )
+    CASES[f"packed-row-{direction}"] = (
+        "ch_query/packed.blood", "g.row(rank,!reverse)",
+        f"g.row(rank,if {applies} {{ reverse }} else {{ !reverse }})", "packed stalls use opposite rows",
+    )
+
+# Each named rule has a sealed input that otherwise passes all checks.
+for name, good, bad in [
+    ("sum", "a.weight >= e.weight || e.weight-a.weight != b.weight", "e.weight == 0"),
+    ("replacement", "g.arc(old).weight <= e.weight", "g.arc(old).weight < e.weight"),
+    ("zero", "e.weight == 0 || ", ""),
+    ("order", "old.from > e.from || ", ""),
+    ("duplicate", "old.to >= e.to", "old.to > e.to"),
+    ("midpoint", "mid >= g.rank(e.from) || mid >= g.rank(e.to)", "mid == NO_ID"),
+    ("absent", "\n    fail .Missing\n", "\n    0\n"),
+    ("flag", " || (flags == 0 && !zero(data[136..168]))", ""),
+    # Corrupt the outcome of the two pre-slice guards. Never require a
+    # trap or out-of-bounds read to count as an intended assertion failure.
+    ("bounds", "end < start || end > count { fail .Row }", "end < start || end > count { fail .Entry }"),
+    ("rank", "rank.to_u64() >= n || g.external(rank).to_u64() != u",
+     "rank.to_u64() >= n { fail .Target }\n        if g.external(rank).to_u64() != u"),
+    ("owner", "g.rank(if reverse { e.to } else { e.from }).to_u64() != r ||", "false ||"),
+    ("target", "g.rank(if reverse { e.from } else { e.to }) != target", "false"),
+]:
+    source = "packed" if name == "flag" else "packed_validate"
+    CASES["sealed-"+name] = (f"ch_format/{source}.blood", good, bad, "packed isolated rule rejections")
+
 WRAP_TEST = "scratch recovery at epoch wrap"
 for direction, queue, node in (("forward", "fq", "src"), ("backward", "bq", "dst")):
     # Fresh heaps are zero-filled. The line leaves a nonzero ID at the root.
@@ -175,7 +208,8 @@ CASES["wrap-short-clear"] = (
 def run_check(work, name):
     result = subprocess.run(
         ["blood", "--frozen", "test", "--engine", "native", "-k", name],
-        env={**os.environ, "BLOOD_NO_VERDICT_CACHE": "1"},
+        env={**os.environ, "BLOOD_NO_VERDICT_CACHE": "1",
+             "ROUTER_REJECTIONS": str(ROOT / "tests/packed/rejections.txt")},
         cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         timeout=180,
     )
@@ -212,7 +246,8 @@ def main():
             # Blood names the assertion's enclosing function. These cases
             # share the route helper, but must run only their named test.
             expected = "cli:cli.route_case " if case in {
-                "packed-rank-heap", "packed-rank-meeting", "packed-equal-stall", "packed-stall-row"
+                "packed-rank-heap", "packed-rank-meeting", "packed-equal-forward", "packed-equal-backward",
+                "packed-row-forward", "packed-row-backward"
             } else test
             failure = next((line for line in out.splitlines()
                             if "blood failure: assert failed in " in line and expected in line), None)

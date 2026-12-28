@@ -52,6 +52,7 @@ test "packed golden file exports" {
         golden("singleton",1,[],[0u32],224)?
         golden("arc",2,[arc(0,1,7)],[0u32,1],272)?
         golden("replacement",3,[arc(0,1,1),arc(0,2,5),arc(1,2,1)],[1u32,0,2],376)?
+        golden("nested",4,[arc(0,1,1),arc(1,2,5),arc(1,3,1),arc(3,2,1)],[1u32,3,0,2],512)?
         golden("chain",4,[arc(0,1,std.u32.MAX),arc(1,2,std.u32.MAX),arc(2,3,1)],[1u32,2,0,3],456)?
     }
 }
@@ -198,6 +199,9 @@ test "packed integrity failures have distinct causes" {
     let corrupt = b.index.clone()
     corrupt[104] ^= 1
     assert (try ch_format.load_packed(corrupt,[],limits)) is .Err(.Checksum)
+    let with_crc = ch_format.checksum(corrupt)
+    corrupt.put_u32_le(168,with_crc)
+    assert (try ch_format.load_packed(corrupt,[],limits)) is .Err(.Identity)
     let old = b.index.clone()
     old.put_u32_le(276,1)
     old.put_u64_le(280,5)
@@ -222,4 +226,65 @@ test "packed stall ignores a prior source" {
     assert allocated_check(g,mut s,2,1,mode,mut w)?.distance == 1
     assert allocated_check(g,mut s,3,0,mode,mut w)?.distance == 6
     assert s.nodes().eq([3u32,1,0])
+}
+
+test "packed stalled labels remain usable" {
+    // Source 0 reaches 3 for 1, 2 for 5 and 1 for 9. The descending
+    // arcs 3->2 and 2->1 stall 2 and 1. Only the stalled 2 proves the
+    // second strict improvement. Vertex 4 is disconnected.
+    let b = fixture_bytes(5,[arc(0,3,1),arc(0,2,5),arc(0,1,9),arc(3,2,1),arc(2,1,1)],
+        [0u32,1,2,3,4],[],ch_prep.PackOptions {})?
+    let g = ch_format.load_packed(b.index,[],ch_format.Limits {})?
+    let stats = ch_query.Work {}
+    let s = ch_query.Scratch.new(5)
+    let mode = ch_query.Mode { diagnostic: true }
+    let a = allocated_check(g,mut s,0,4,mode,mut stats)?
+    assert a.distance == std.u64.MAX
+    assert stats.forward_stalls == 2 && stats.backward_stalls == 0
+    assert ch_query.query_packed(g,mut s,0,4,ch_query.Mode {})? == a
+}
+
+test "packed isolated rule rejections" {
+    provide { std.sys.Host } {
+        let path = std.sys.Env.var("ROUTER_REJECTIONS") ?? "tests/packed/rejections.txt"
+        let text = std.sys.Fs.read_text(path)?
+        let lines = text.lines()
+        assert lines.len() == 15
+        for line in lines {
+            let fields = line.split(" ")
+            assert fields.len() == 4
+            let data = std.enc.hex_decode_vec(fields[3])?
+            let digest = std.enc.hex_decode_vec(fields[2])?
+            assert digest.view_of().eq(std.crypto.sha256(data))
+            let result = try ch_format.load_packed(data,[],ch_format.Limits {})
+            match fields[0] {
+                "sum" => { assert result is .Err(.Weight) }
+                "replacement" => { assert result is .Err(.Replacement) }
+                "zero" => { assert result is .Err(.Weight) }
+                "order" => { assert result is .Err(.Original) }
+                "duplicate" => { assert result is .Err(.Original) }
+                "midpoint" => { assert result is .Err(.Shortcut) }
+                "absent" => { assert result is .Err(.Missing) }
+                "flag" => { assert result is .Err(.Flags) }
+                "overshoot" => { assert result is .Err(.Row) }
+                "decrease" => { assert result is .Err(.Row) }
+                "rank" => { assert result is .Err(.Permutation) }
+                "endpoint" => { assert result is .Err(.Original) }
+                "owner" => { assert result is .Err(.Entry) }
+                "target" => { assert result is .Err(.Entry) }
+                "incomplete" => {
+                    assert result.is_ok()
+                    let .Ok(g) = result else { return }
+                    let raw = graph_csr.build_csr(3,[arc(0,1,1),arc(1,2,1)])?
+                    assert graph_csr.dijkstra(raw,0,2)?.distance == 2
+                    let s = ch_query.Scratch.new(3)
+                    for stall in [false,true] {
+                        let answer = ch_query.query_packed(g,mut s,0,2,ch_query.Mode { stall })?
+                        assert answer.distance == std.u64.MAX && s.nodes().len() == 0
+                    }
+                }
+                _ => { std.test.fail_msg("unknown fixture") }
+            }
+        }
+    }
 }

@@ -23,10 +23,10 @@ for (const text of ["123456789", "abc", ""]) {
 }
 
 function validate(index, coords = Buffer.alloc(0), file = 512, work = 32) {
-  assert.ok(index.length < 512 && coords.length < 512);
+  assert.ok(index.length <= 768 && coords.length <= 256);
   new Uint8Array(api.memory.buffer,p,index.length).set(index);
-  new Uint8Array(api.memory.buffer,p+512,coords.length).set(coords);
-  const result = api.ch_validate_packed(p,index.length,p+512,coords.length,p+512,0,file,work);
+  new Uint8Array(api.memory.buffer,p+768,coords.length).set(coords);
+  const result = api.ch_validate_packed(p,index.length,p+768,coords.length,p+768,0,file,work);
   assert.notEqual(result,0);
   return result;
 }
@@ -71,9 +71,9 @@ const bad = [
   ["version",4,2,21],["flags",8,2,22],["overflow",24,0xffffffff,23],["overlap",48,192,24],
   ["header padding",176,1,25],["row padding",244,1,25],["arc padding",388,1,25],
   ["record padding",420,1,25],["identity",104,0,28],["permutation",192,0,30],
-  ["inverse",208,2,30],["loop",356,0,31,true],["zero weight",360,0,33,true],
+  ["inverse",208,2,30],["loop",356,0,31,true],["zero original disagrees with row",360,0,33,true],
   ["midpoint",408,3,32],["self child",412,3,32],["wrong join",416,2,32],
-  ["shortcut cost",392,1,33],["offset",224,1,34],["end",240,4,34],["direction",272,0,35],
+  ["shortcut record disagrees with row",392,1,33],["offset",224,1,34],["end",240,4,34],["direction",272,0,35],
   ["rank out of range",272,4,35],["unknown ID",276,5,36],["wrong endpoints",276,0,36],
   ["duplicate weight",280,0,33],["reverse owner",324,2,36],
 ];
@@ -81,6 +81,58 @@ for (const [label,offset,value,status,digest] of bad) {
   const buf = Buffer.from(chain);
   buf.writeUInt32LE(value,offset);
   assert.equal(validate(repair(buf,digest)),status,label);
+}
+for (const line of readFileSync("tests/packed/rejections.txt","utf8").trim().split("\n")) {
+  const [name, status, digest, hex] = line.split(" ");
+  const input = Buffer.from(hex,"hex");
+  assert.equal(sha(input).toString("hex"),digest,name);
+  assert.equal(validate(input),Number(status),name);
+  if (name === "incomplete") {
+    const incomplete = await loadRouter(module,input);
+    for (const stall of [true,false]) assert.equal(incomplete.route(0,2,{stall}).status,2);
+    incomplete.close();
+  }
+}
+for (const [offset, value, code] of [[412, 0xffffffff, 32],[392,0xffffffffffffffffn,33]]) {
+  const buf = Buffer.from(chain);
+  if (typeof value === "bigint") buf.writeBigUInt64LE(value,offset);
+  else buf.writeUInt32LE(value,offset);
+  assert.equal(validate(repair(buf)),code);
+}
+const noFlag = Buffer.from(chain);
+noFlag.writeUInt32LE(0,8);
+assert.equal(validate(repair(noFlag,true)),22);
+for (const [n,f,b] of [[0,3,2],[4,0x80000000,0x80000000]]) {
+  const badCounts = Buffer.from(chain);
+  badCounts.writeUInt32LE(n,12);
+  badCounts.writeUInt32LE(f,24);
+  badCounts.writeUInt32LE(b,28);
+  assert.equal(validate(repair(badCounts)),23);
+}
+const notInverse = Buffer.from(chain);
+notInverse.writeUInt32LE(2,208);
+notInverse.writeUInt32LE(1,212);
+assert.equal(validate(repair(notInverse)),30);
+const scrambled = Buffer.from(gold["nested.ch01"]);
+scrambled.set(Buffer.concat([scrambled.subarray(288,304),scrambled.subarray(272,288)]),272);
+assert.equal(validate(repair(scrambled)),35);
+const superseded = Buffer.from(gold["nested.ch01"]);
+superseded.writeUInt32LE(4,324);
+superseded.writeBigUInt64LE(6n,328);
+assert.equal(validate(repair(superseded)),37);
+for (const offset of [0,4,6,8,12,16]) {
+  const buf = Buffer.from(co);
+  buf[offset] ^= 1;
+  assert.equal(validate(chain,buf),offset === 16 ? 28 : 29);
+}
+for (const [offset,bound] of [[48,180000000],[52,90000000]]) {
+  for (const sign of [-1,1]) for (const extra of [0,1]) {
+    const coordinates = Buffer.from(co), graph = Buffer.from(chain);
+    coordinates.writeInt32LE(sign*(bound+extra),offset);
+    sha(coordinates.subarray(48)).copy(graph,136);
+    repair(graph,true).copy(coordinates,16,104,136);
+    assert.equal(validate(graph,coordinates),extra ? 29 : 1);
+  }
 }
 const old = Buffer.from(gold["replacement.ch01"]);
 old.writeUInt32LE(1,276);
@@ -165,6 +217,7 @@ for (let i=0;i<20;i++) for (let s=0;s<4;s++) for (let t=0;t<4;t++) {
   }
 }
 assert.equal(router.route(4,0).status,3);
+assert.equal(router.route(0,3).distance,8589934591n);
 router.close();
 router.close();
 assert.throws(()=>router.route(0,1),/closed/);

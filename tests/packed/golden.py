@@ -38,6 +38,16 @@ CASES = {
          words(0, 1, 1, 0, 2, 5, 1, 2, 1),
          struct.pack("<Q6I", 2, 0, 2, 1, 0, 2, 0)),
     ),
+    # Force 1,3,0,2. ID 6 supersedes shortcut 4. The first forward
+    # row visits external 3 before 2 because their ranks are 1 and 3.
+    "nested": (
+        (4, 4, 7, 4, 2), 512, (192, 208, 224, 248, 272, 336, 368, 416),
+        (words(2, 0, 3, 1), words(1, 3, 0, 2), words(0, 2, 3, 4, 4), words(0, 1, 2, 2, 2),
+         struct.pack("<IIQIIQIIQIIQ", 1, 2, 1, 3, 1, 5, 3, 3, 1, 3, 6, 3),
+         struct.pack("<IIQIIQ", 2, 0, 1, 2, 5, 2),
+         words(0, 1, 1, 1, 2, 5, 1, 3, 1, 3, 2, 1),
+         struct.pack("<Q6IQ6IQ6I", 6, 0, 2, 1, 0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 3, 0, 2, 3, 5, 3, 0)),
+    ),
     "chain": (
         (4, 3, 5, 3, 2), 456, (192, 208, 224, 248, 272, 320, 352, 392),
         (words(2, 0, 1, 3), words(1, 2, 0, 3), words(0, 1, 2, 3, 3), words(0, 1, 2, 2, 2),

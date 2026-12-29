@@ -41,7 +41,7 @@ The [native replay](../tests/map/native.py) calls the packed C ABI in `build/ch_
 
 ## Browser evidence
 
-The verification run used the coordinator's Blood profile with exclusive admission and a 100-second limit on the build and checks. The default wrapper uses a regular Blood slot. The final offline run used Chromium 159.0.8154.112, Playwright 1.65.1 and Node v26.13.0. The standalone page was 33,417 bytes. The 75,321-byte Wasm module had SHA-256 `e81ef503c348949f7aaa47bda3422e5ffac1357e82319cae7e61cf45eefed77a`. The coordinator reported a peak of 345,407,488 bytes for the whole test scope, including Chromium, native replay and test drivers. This figure includes browser overhead and test data. It is separate from the page's load allowance.
+The verification run used the coordinator's Blood profile with exclusive admission. The default wrapper uses a regular Blood slot. The final offline run used Chromium 159.0.8154.112, Playwright 1.65.1 and Node v26.13.0. The standalone page was 33,780 bytes with SHA-256 `f46757359a8621444e0aaba3533b7fd3e29ad621be4e5a45ec2f995ca2730e8d`. The 75,321-byte Wasm module had SHA-256 `e81ef503c348949f7aaa47bda3422e5ffac1357e82319cae7e61cf45eefed77a`. The coordinator reported a peak of 381,378,560 bytes for the whole test scope, including Chromium, native replay and test drivers. This figure includes browser overhead and test data. It is separate from the page's load allowance.
 
 | Map | CH01 bytes | CO01 bytes | Clicked IDs | Cost | Drawn vertices |
 |---|---:|---:|---|---:|---:|
@@ -49,4 +49,4 @@ The verification run used the coordinator's Blood profile with exclusive admissi
 | Bay Area | 63,458,808 | 2,570,208 | 185659 to 59849 | 1,321,111 | 402 |
 | Synthetic New York | 59,790,192 | 2,114,816 | 61577 to 95536 | Unreachable | 0 |
 
-All 1,536 regional calls and 28 chain calls matched the native ABI across 2,498,032 result bytes. A separate two-node fixture with no edges displayed an unreachable trip. With one edge costing 7 and an explicit 100 milliseconds per unit, the page showed 700 milliseconds. The page made zero external requests. No checks were skipped.
+All 1,536 regional calls and 28 chain calls matched the native ABI across 2,498,032 result bytes. A separate two-node fixture with no edges displayed an unreachable trip. With one edge costing 7 and an explicit 100 milliseconds per unit, the page showed 700 milliseconds. A reachable trip on the synthetic graph had a different cost in reverse. Replacing a drawn trip with either a damaged index or a mismatched coordinate file cleared the route and discarded the rejected selection. The page made zero external requests. No checks were skipped.

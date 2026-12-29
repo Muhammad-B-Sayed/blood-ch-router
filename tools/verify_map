@@ -1,0 +1,28 @@
+#!/bin/sh
+# Run from a normal shell after tools/verify and tools/verify_regions.
+set -eu
+cd "$(dirname "$0")/.."
+case "$*" in
+  ""|--build-only) ;;
+  *) echo "usage: tools/verify_map [--build-only]" >&2; exit 2 ;;
+esac
+
+# Resolve local packages before systemd-run expands shell variables in the
+# command string. Never download software during the offline test.
+if [ "$#" = 0 ]; then
+  export NODE_PATH="$PWD/build/map-tools/node_modules${NODE_PATH:+:$NODE_PATH}"
+  if ! node -e 'require.resolve("playwright")' 2>/dev/null; then
+    for pw in "${npm_config_cache:-$HOME/.npm}"/_npx/*/node_modules/playwright; do
+      if [ -f "$pw/package.json" ] && grep -q '"version": "1.65.1"' "$pw/package.json"; then
+        export NODE_PATH="${pw%/playwright}:$NODE_PATH"
+        break
+      fi
+    done
+  fi
+fi
+gate="$(pwd)/../_coord/gate.py"
+python3 "$gate" status
+exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+  node demo/build.mjs
+  if [ "$#" = 0 ]; then node tests/map/offline.mjs; fi
+' map "$@"

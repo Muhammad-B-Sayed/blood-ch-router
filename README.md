@@ -1,6 +1,19 @@
 # blood-ch-router
 
-Exact shortest paths on directed road graphs in Blood 0.0.25. The native CLI contracts a small directed graph, unpacks a route and checks it against Dijkstra. The browser target is a freestanding WebAssembly module.
+Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare the road network once, then ask for a cost or the full route in native code or an offline browser. The route lists the original directed edges, even when the search used shortcuts.
+
+## Try the offline map
+
+With the pinned Blood toolchain and Node on the shared Linux host, run these commands from the project root.
+
+```sh
+./tools/verify_regions NY
+./tools/verify_map --build-only
+```
+
+Open `build/map.html` directly in Chromium. Select `build/ch_kernel.wasm`, then select `roads.ch01` and `roads.co01` together from `build/regions/NY`. Click two points on the map. Drag to pan, scroll to zoom, or reverse the route to try the other direction. Substitute `BAY` for the Bay Area. The first preparation may download the [pinned DIMACS inputs](docs/REGIONS.md). Once built, the page needs no server or map service.
+
+The map shows the cost in the source data's units. It cannot give an arrival time. The timer repeats the selected query with a warm cache. See the [browser checks](docs/MAP.md) for file validation, route comparisons and timer limits.
 
 ## Milestone 1
 
@@ -24,11 +37,15 @@ Run `./tools/verify_regions` to prepare and check New York, the Bay Area and a s
 
 The DIMACS networks use integer travel-time scores without a reliable conversion to minutes. The two published graphs are symmetric and contain known gaps. Keep the synthetic one-way checks separate from comparisons on real networks.
 
+## Regional comparisons
+
+The [benchmark protocol](docs/BENCHMARK.md) separates cost queries, materialized routes and Dijkstra references. The [optional native hub index](docs/HUB.md) stores two lists per vertex and pre-expands shortcuts. It trades more preparation and memory for less work on each trip. The browser uses the smaller packed CH01.
+
 ## Running checks
 
 Run `./tools/verify` from a normal shell on the shared host. It checks load, obtains the coordinator's Blood slot, then checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node. The wrapper already uses the coordinator. Do not wrap it a second time.
 
-The [plan](docs/PLAN.md) and [verification design](docs/VERIFICATION.md) distinguish the M1 and M2 checks from packed file loading, stalling, regional benchmarks and the map demo. Sub-millisecond routing is a target pending measurements.
+For the full offline browser check, run `./tools/verify`, `./tools/verify_regions` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
 
 Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.
 

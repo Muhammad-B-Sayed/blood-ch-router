@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Route atlas · Blood</title>
+<style>/* style */</style>
+</head>
+<body>
+<header>
+  <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+    <rect width="36" height="36" rx="10" fill="#114940"/>
+    <path d="M8 26 15 10 21 26 28 10" fill="none" stroke="#fff8e9" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="28" cy="10" r="4" fill="#ff855c"/>
+  </svg>
+  <h1>Route atlas</h1><span class="brand">BLOOD CH</span>
+  <span class="spacer"></span>
+  <span id="zoom" hidden></span>
+  <span id="offline">Offline</span>
+  <button id="change" hidden>Open files</button>
+</header>
+<main id="stage">
+  <section id="welcome" aria-labelledby="begin">
+    <div class="cover" aria-hidden="true">
+      <svg viewBox="0 0 330 420" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <pattern id="grid" width="68" height="96" patternUnits="userSpaceOnUse" patternTransform="rotate(23)">
+            <path d="M0 0H68V96H0Z M0 48H68 M23 0V96 M46 0V96" fill="none" stroke="#79a498" stroke-width="1.4"/>
+            <path d="M0 24H68 M0 72H68 M12 0V48 M34 48V96 M57 0V48" fill="none" stroke="#79a498" stroke-width=".6"/>
+          </pattern>
+        </defs>
+        <rect width="330" height="420" fill="url(#grid)"/>
+        <path d="M320 -30 Q295 100 232 146 T105 223 T-5 325 L-24 370 Q15 270 111 234 T240 161 T350 54 L360 -30" fill="#10483f" stroke="#8fb0a0" stroke-width="2"/>
+        <g stroke="#b3cbbb" fill="none" stroke-width="3">
+          <path d="M-10 60 210 153 300 366 345 385 M200 -40 84 234 -20 276 M342 276 48 399 M250 430 180 265 84 224 0 26"/>
+          <path d="M20 436 105 236 210 153 287 -30 M-30 138 69 180 196 482"/>
+        </g>
+        <path d="M68 321 105 236 210 153 245 70 268 80" fill="none" stroke="#fc7c4e" stroke-width="7" stroke-linejoin="round"/>
+        <g stroke="#fffbef" stroke-width="4"><circle cx="68" cy="321" r="10" fill="#10483f"/><circle cx="268" cy="80" r="10" fill="#fc7c4e"/></g>
+      </svg>
+    </div>
+    <div class="picker">
+      <p class="kicker">LOCAL ROUTING</p>
+      <h2 id="begin">Open a road map</h2>
+      <p>Choose the routing engine and a matching pair of map files. Everything stays on this device.</p>
+      <label><input type="file" id="engine" accept=".wasm">
+        <span class="step">1</span><span>Routing engine<small id="wasmName">ch_kernel.wasm</small></span>
+        <span class="pick">Choose</span>
+      </label>
+      <label><input type="file" id="files" accept=".ch01,.co01" multiple>
+        <span class="step">2</span><span>Map files<small id="mapName">Select .ch01 and .co01 together</small></span>
+        <span class="pick">Choose</span>
+      </label>
+      <p id="loadStatus" role="status">The map opens once both steps are complete.</p>
+      <button id="cancel" hidden>Back to map</button>
+    </div>
+  </section>
+  <section id="viewer" hidden aria-label="Interactive road map">
+    <div id="viewport">
+      <canvas id="roads" aria-hidden="true"></canvas>
+      <canvas id="route" tabindex="0" aria-label="Select two road points. Drag to pan, use the wheel to zoom, or use arrow keys and plus or minus."></canvas>
+      <div id="controls">
+        <button id="plus" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="minus" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="reset" aria-label="Reset map and route" title="Reset map and route">
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8V2 M2 8H8 M2 8a8 8 0 1 1 1 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <aside>
+      <div class="summary">
+        <p class="kicker" id="kind"></p>
+        <h2 id="region"></h2>
+        <p id="stats"></p>
+      </div>
+      <div class="trip">
+        <div class="stops">
+          <div><b>A</b><span id="start">Select a start</span></div>
+          <div><b>B</b><span id="end">Select a destination</span></div>
+          <button id="reverse" title="Reverse route" aria-label="Reverse route" disabled>⇅</button>
+        </div>
+        <div id="output" aria-live="polite">
+          <p id="hint"></p>
+          <div id="result" hidden>
+            <div id="total"><strong id="cost"></strong> <span id="unit"></span></div>
+            <p id="segments"></p>
+            <p id="timing"></p>
+          </div>
+        </div>
+        <button id="clear" disabled>Clear route</button>
+      </div>
+      <div class="details">
+        <span id="size"></span>
+        <p>Historical data may omit roads and bridges. No live traffic or turn restrictions.</p>
+      </div>
+    </aside>
+  </section>
+</main>
+<script>
+"use strict";
+/* router */
+/* kernel */
+/* map */
+</script>
+</body>
+</html>

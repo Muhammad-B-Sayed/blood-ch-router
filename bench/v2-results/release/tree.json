@@ -1,0 +1,917 @@
+{
+  "baseline": "d6c0229e80ce5a5833233a624bb5f8bfaf34d58950e286ed612dad1f61b8b595",
+  "checks": {
+    "BAY": {
+      "arcs": 1864892,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000,
+        "rank-distance": 768,
+        "rank-path": 768,
+        "tune-distance": 2048,
+        "tune-path": 2048,
+        "warm-distance": 1024,
+        "warm-path": 1024
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "81ce0c0587f08ef9f31e0de639c294a558c875e57c0867fca2bb3ac1007eb397",
+      "height": 233,
+      "index": "c6f1d57f1e11b0e63510e4ac4641010f8a53b66d6cc4f40baa527c837eaf9fcf",
+      "order": "4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44",
+      "short": true,
+      "size": 38833888,
+      "wide": 0
+    },
+    "NY": {
+      "arcs": 2068934,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000,
+        "rank-distance": 768,
+        "rank-path": 768,
+        "tune-distance": 2048,
+        "tune-path": 2048,
+        "warm-distance": 1024,
+        "warm-path": 1024
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "b31026a99d470bbdd419bc1e10587aa0ce88460849758759d453691767ce40fa",
+      "height": 311,
+      "index": "a722d382164515b41d8f5e560da4312efe7e27bffa952e5713040aba30e345c2",
+      "order": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+      "short": true,
+      "size": 40504688,
+      "wide": 0
+    },
+    "NYC": {
+      "arcs": 1254250,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "57cc823b31f89367070babfa1fce99819c2c2444d2fe060de53c1bd96cfabc12",
+      "height": 364,
+      "index": "5103bf8732652e9f7cc52e816162bb7d096031a95156a7adecd58db6a663edad",
+      "order": "29e23faf942df0ca6b25fd56cb36ec57487f758269c55402231863ac64e03c91",
+      "short": true,
+      "size": 25779608,
+      "wide": 0
+    },
+    "SF": {
+      "arcs": 520017,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "70968f80f2a656970139a3fbf4b8d7caadd8227a2d1c44549b08a66897c17ab6",
+      "height": 226,
+      "index": "996e2b775c2f97457dedbc0896d1bdd699b718a03f826c3f1ef1ba37b9996937",
+      "order": "e8beef4166aac276a3fcad36ccd636278f1f50ae3075a848c478f071953a5f78",
+      "short": true,
+      "size": 10976856,
+      "wide": 0
+    },
+    "TO": {
+      "arcs": 596695,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "27b179c73fe62c7db16c1562dd527f5be187c4e8218d17d31d00b1a086cb8d37",
+      "height": 221,
+      "index": "9a87d75a1b8872272d9975554a85e200cd27232132cf1f46455d6df92a57e9fa",
+      "order": "8a53ced701a1aed5be77345138cccf74b92c7deefb28682542ec3cb91bf88e0d",
+      "short": true,
+      "size": 12931340,
+      "wide": 0
+    },
+    "directed": {
+      "arcs": 1853769,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "final-distance": 10000,
+        "final-path": 10000
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "4c0ad08f1f060431298dc96d8a58a499936f436338a645a770ac2a2c8ab8d6c3",
+      "height": 311,
+      "index": "e5ea3bf5852dc58eea41124bf582308562594802bd89527c8480eff5b5624e43",
+      "order": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+      "short": true,
+      "size": 37062048,
+      "wide": 0
+    },
+    "tiny": {
+      "arcs": 7,
+      "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+      "checks": {
+        "test-distance": 25,
+        "test-path": 25
+      },
+      "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+      "graph": "1f609c68df00885a47f17589de81209e9261c51f2b5fa628249f3e670510a851",
+      "height": 4,
+      "index": "1e169a9b60cedab679bb5b137f7a5a4a30605c937c7c5f74eb8201fcef887f6b",
+      "order": "7eaec08c1cf898906bdf9c6e5e155f58c84ef6861de89bbe58c54f1ac030a80b",
+      "short": true,
+      "size": 308,
+      "wide": 0
+    }
+  },
+  "commit": "9b6528a94d501f06afdc847f4c024296d900dae4",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "main": [
+    "tree",
+    "rk",
+    "kit-directed",
+    "kit-perfect",
+    "blood-four"
+  ],
+  "regions": {
+    "BAY": {
+      "files": {
+        "common.bin": "4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44",
+        "coords.bin": "8332b8c55fcc9fa51fd92fead71f50e578025adfbf58d6cbfe0b7ee2a8df4903",
+        "final.answers": "aace533afd242b97aa6fd4d79258b34ea8a0f82328f072e488f3e92168207262",
+        "final.bin": "aa6fee0c13d894252407e11b162291f0748d5beb5f6a273fafcda5bb0314a177",
+        "graph.bin": "81ce0c0587f08ef9f31e0de639c294a558c875e57c0867fca2bb3ac1007eb397",
+        "order.bin": "4d087a8e97e57140a51af9f2630d21bb94f93cb61a316e15f45f5c4d6d366c05",
+        "rank-groups.bin": "8a04e2f39b6792cbd7f533f4ef6c8a70088baba0559d5e1e24f23baa8fba76c0",
+        "rank.bin": "3de17b7b4da287bf2e0a751f32a073f300ae8d98c87fe66b6edfc919849d8f54",
+        "roads.ch01": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760",
+        "sampleCosts": "1a259830a3a5752acc0814cc3b54c0a8c18f36076966251778a6d3412d9bca3a",
+        "tune.bin": "8c7bf5bec4efcfaa36f125ddd4369936139130101f08f31917e42521fe729378",
+        "warm.bin": "8896cb96772b52e936009bab3cd8c1550da3a8dab45380cc29705dce51475129"
+      },
+      "indexes": {
+        "blood": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "deb6279ec2a2a8800d3fc4f6d3f8effd6f7a31d7ed54047f093fcbd42e1693ec",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-four": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "16763ac75dd996ad761d08049e6079cdc41ea299f2aa4a7fd5c5a671b463bdff",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "dd56da3efd7abf6d1ec6e0579b6eefa67a1ed0edbe375456ba67c09a8b9e960e",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "kit-directed": {
+          "arcs": 1864892,
+          "artifacts": {
+            "router-comparison": "59baea55e38a93c4de96a37c9288cc09f53de2f2c58408317d7ebb0ea49c35c7"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "9c36c6bb42588eb97f487fbc0a1cb111ad56a35e94b3b764fac298de83be9319"
+        },
+        "kit-perfect": {
+          "arcs": 1864892,
+          "artifacts": {
+            "router-comparison": "59baea55e38a93c4de96a37c9288cc09f53de2f2c58408317d7ebb0ea49c35c7"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "9c36c6bb42588eb97f487fbc0a1cb111ad56a35e94b3b764fac298de83be9319"
+        },
+        "rk": {
+          "arcs": 1444620,
+          "artifacts": {
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "9d6d5f4c51cfe1747aa548d5d14024bd343b9af97d64b2c05405ee7aeaac18c7"
+        },
+        "tree": {
+          "arcs": 1864892,
+          "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+          "graph": "81ce0c0587f08ef9f31e0de639c294a558c875e57c0867fca2bb3ac1007eb397",
+          "height": 233,
+          "index": "c6f1d57f1e11b0e63510e4ac4641010f8a53b66d6cc4f40baa527c837eaf9fcf",
+          "order": "4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44",
+          "short": true,
+          "size": 38833888,
+          "wide": 0
+        }
+      }
+    },
+    "NY": {
+      "files": {
+        "common.bin": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+        "coords.bin": "664b8d3ef94919216e514eaf6409b7fbfe5ace89911c2e60daf7ed6a2be6a8c0",
+        "final.answers": "70fa215ac29987743530c34dec0f6d37c9028438de4ecbd4357fd871d0d61f9d",
+        "final.bin": "c74f63ba347d704ce0d67cb8cf1742e2b76777259400c54b5f38fd08f19e82f4",
+        "graph.bin": "b31026a99d470bbdd419bc1e10587aa0ce88460849758759d453691767ce40fa",
+        "order.bin": "daea64e1e1c614e5f6aa63c5e12fcff8ab757eedd55a9cb175a0fe9e50784853",
+        "rank-groups.bin": "0364363735cb6e021224cf8213ad10e2e33e416e58b0429d629324f146b3d72f",
+        "rank.bin": "d5791ef3188284ca48dfe7df6d7082d1693e0f7474a24299f43a59898a728330",
+        "roads.ch01": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8",
+        "sampleCosts": "141526072ec38cb22941f81ad48b8cbdd1b5d7d65db19c41987abd39d38135b7",
+        "tune.bin": "bf9b0a0aaa2aaaf8aaa28abdb0e9329e62e3033f33c27ec653d787c942af4396",
+        "warm.bin": "ccd340479986efcaf755d622db0f46f4e14b06fb5b88fe2d2433dfd0220adf74"
+      },
+      "indexes": {
+        "blood": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "deb6279ec2a2a8800d3fc4f6d3f8effd6f7a31d7ed54047f093fcbd42e1693ec",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-four": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "16763ac75dd996ad761d08049e6079cdc41ea299f2aa4a7fd5c5a671b463bdff",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "dd56da3efd7abf6d1ec6e0579b6eefa67a1ed0edbe375456ba67c09a8b9e960e",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "kit-directed": {
+          "arcs": 2068934,
+          "artifacts": {
+            "router-comparison": "59baea55e38a93c4de96a37c9288cc09f53de2f2c58408317d7ebb0ea49c35c7"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "17ba8ab40c6aecbe5a7b9c448109756e92d661f28d03c4026270e7ef7904e164"
+        },
+        "kit-perfect": {
+          "arcs": 2068934,
+          "artifacts": {
+            "router-comparison": "59baea55e38a93c4de96a37c9288cc09f53de2f2c58408317d7ebb0ea49c35c7"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "17ba8ab40c6aecbe5a7b9c448109756e92d661f28d03c4026270e7ef7904e164"
+        },
+        "rk": {
+          "arcs": 1512251,
+          "artifacts": {
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {},
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "index": "934d12881efbe1ec3ccb09f75efdc26809afceb8ba447b0c4f3e7dd5ae968ee1"
+        },
+        "tree": {
+          "arcs": 2068934,
+          "binary": "935761c26e3971ec6155817772c1ac06e41532fadd4a1bd2a0d314b8cd15b1ea",
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "debug": "a9758c5ab21c1d240febdd74a1b932327b3c3377f209557caa0b71e9d53f4806",
+          "graph": "b31026a99d470bbdd419bc1e10587aa0ce88460849758759d453691767ce40fa",
+          "height": 311,
+          "index": "a722d382164515b41d8f5e560da4312efe7e27bffa952e5713040aba30e345c2",
+          "order": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+          "short": true,
+          "size": 40504688,
+          "wide": 0
+        }
+      }
+    }
+  },
+  "shared": [],
+  "sources": {
+    "bench/audit.py": "18bf7ccc6fc0d823e834763fc7a1eca5349530d6a3af51b0c7256e5e33042977",
+    "bench/build": "d2e4b68d2f047e7381f776d9c7500b1ac708a8c707bdb48688e2e2640d4836d9",
+    "bench/candidate_test.blood": "b25ea842d48de46d911dd28f9da6db4f749e376185c037b624c317e824e2c61d",
+    "bench/candidates.py": "ecfdfb03c5a2560f4916ad467d729132a9471eb269f5de56a5a20bac3d05d4ff",
+    "bench/check_candidates.py": "62a83298adfbcf75c3345d73d0d4c303efaaa444d520451c591fa2787823eb56",
+    "bench/freeze.py": "a9b37655ceae2aebbd91b9709c8fae3a2bb423c9c6ecff6e3719b7c5fb1038c3",
+    "bench/measure.py": "189042aba6cd1e0e0336fd11cefe3a7a241d513b4210d95f29b8c83f0dd69c34",
+    "bench/native.cpp": "a17ee8649608b39050e3861485632f4d5ee1eee8f028f4873e5b1de51461e207",
+    "bench/oracle.py": "7a9ee17c9836d89040e64c2bf72149f69d597cb6dabeca09af8412049a70a94e",
+    "bench/qualify.py": "d57edca96898e0ee63c74f683a041813d38765249269a74a2314647f7df8ebd8",
+    "bench/rust/Cargo.lock": "3963dda68afce2a6735a2afd35d517a2e54597f289fd47c06274432249865527",
+    "bench/rust/Cargo.toml": "27552bae2b508e4514d3c796d30c70a565810158170e2c6f41e9795caf5b2005",
+    "bench/rust/src/main.rs": "2c0d6e126a0bef7283015a3d393338cd7c1d612375c389879e966fb9ffeda000",
+    "bench/sources.py": "2ae2f567ca864f116de073fcb21916fae4cfcb112eedeb2adb7f31be55fb518e",
+    "bench/test_protocol.py": "4a179fa1ad01beb3965c9c1d6e068a71787b6b78794bb5a1fcb9e513b9809e98",
+    "bench/tree.py": "3ac0ef17db9294579db56261833d8f832b1f64829a16927fcde18b28b83478a2",
+    "bench/tree_release.py": "fa6cd00419921b426965863108ba1fd1706091057d43ad4bd92abc82bef73d58",
+    "bench/tune.py": "deeb29a5e8dc5ddfca9403bf5d1fd8fb44633ac5935f22bfde8e90034e6ac777",
+    "bench/wasm.mjs": "0c89bc7fa4f258ee5911d5b56fe7fb409df94d849562d2ddeaedc4dee3d418aa",
+    "crates/ch_format/lib.blood": "2c02335a484b0a848b906bd0851ce74f7fcb6cbffba31bdb92637aa09d526e1a",
+    "crates/ch_format/package.blood": "3b967ec1fca2e2e984fcc6aaeae524406b546146328fa4847ba76e1eaa957a2e",
+    "crates/ch_format/packed.blood": "5b833c72b1a9e8c98894b1f26b32c03f98e743aa61e6edcd6761ebb17eb3b537",
+    "crates/ch_format/packed_validate.blood": "4d4706fc95540660f7ba0afff76f8ed10a0a61b6cef94588c49b464ddb4c8f48",
+    "crates/ch_format/records.blood": "9e607856cdd2aaafdc199afa7d7c056c9ee453e41b0f4f4c9c1ccc16119baa7b",
+    "crates/ch_format/validate.blood": "a7d07d60fd551ad237ff8e74f1c9599f042a9e833b9590e2f6ce7936f4de8bf4",
+    "crates/ch_format/validation_tests.blood": "ae0cc77834b2f6c641eb4e3161ed147a8d525bf5d2620b04a692a7ce60c2a513",
+    "crates/ch_prep/build_tests.blood": "5ae0d0637a0bc77fa73a0a3189a6d8a341d52192bf1ed64970385338b6fe18c3",
+    "crates/ch_prep/lib.blood": "ac1f58338f69cc69905e46efd4265145d71491d5d12642a6bbb6c9782df3b83b",
+    "crates/ch_prep/order.blood": "47de50cce8054ddd4512a4170ac473c6c1c18fae4cc75f57e0f9896bf1359980",
+    "crates/ch_prep/pack.blood": "96956bcfd3210a14834d6c5f02ca27f6fbc93d1724f48d0fe0e932b9ff3a47fe",
+    "crates/ch_prep/package.blood": "59bbd4b4852e95b6829e2e778b36f09509547c5737fcccfebb8900a38340eafd",
+    "crates/ch_prep/survivors.blood": "6db51cca7d8b587b5941e0dd69816b11e1b49e853c2b345793cea605f045f397",
+    "crates/ch_prep/witness.blood": "6a53e3c54879b9b50359e5342cdb7a877b1862178cc7c8515f52b87607a1673e",
+    "crates/ch_prep/witness_tests.blood": "e87179a312c2d2458d143eaadfbbb6483998db724a4f986649c805b5e727bdd0",
+    "crates/ch_query/hub.blood": "f7dbd4f09b34eff23dadaaabea60123e0b0aa3f47a4c3b541b96ecdb87bc80a7",
+    "crates/ch_query/hub_build.blood": "a53958c625dddc31d802b6fc191e28c73dc4c559c8d223ecdd51d5e5f33ca03f",
+    "crates/ch_query/hub_snapshot.blood": "530cc0065d9e0fa279cd03d69c49e7d1928068f361463c256fd38ad885ba6596",
+    "crates/ch_query/hub_tests.blood": "78cac18fceb4975d3bdb75c1bf875658713a46d1c4bb102881518ec74b52080c",
+    "crates/ch_query/lib.blood": "8484169ac9c54a872173866fb666952eb11ddf85ea782b57afc1260fca53190e",
+    "crates/ch_query/package.blood": "54d9dec5d31dc1a481f4794c2dee22467b0f24bfe97123682eccf9a019b904fe",
+    "crates/ch_query/packed.blood": "72a8fe12a259dee745e13320c4bd63ff3b8ffb9b7d9612d498039754825d36e5",
+    "crates/ch_query/query_tests.blood": "cd8fa0e7395a9da47bb982218cca6b8e596bf2a46d955d5c05a7dc14397ef2f6",
+    "crates/ch_query/rank_heap.blood": "36ffca0c3122496d72755d241009721ff3f56e5f28259312203c8fe2eaddf5ee",
+    "crates/ch_query/search.blood": "60a6c035b917cb8bc971ba69a0b1fb5d11500b45ca1d74dd5bb2ce54aa85af85",
+    "crates/ch_query/tree_build.blood": "b7c98d0fd7127306848e1587d0eab24fc604c29cdb0c71ebacdb83fbf8909dee",
+    "crates/ch_query/tree_fast.blood": "16af1a4b7eb85382ba251402a9e3d0246e4d2c1adca1835c3604f24cca8ff872",
+    "crates/ch_query/tree_query.blood": "1d7cf6f5ada2a40081630b0beb6fc4e4ce1783f0e764c0e287f710136dd07e16",
+    "crates/ch_query/tree_tests.blood": "d899357d7117c9476cc3874178605d3164df7dc46afe14da684065564b9eea76",
+    "crates/ch_query/unpack.blood": "3237ddedf258a7f3f4d677b18d4e1f222c012588fef976e7bf1348cfe8370d6b",
+    "crates/cli/campaign_tests.blood": "de0bf188cc0f33b00c63f4a9cae334a070849f9887a2e691ce5c9e8b1e622485",
+    "crates/cli/fixtures_tests.blood": "d48fa65e19f3961c8f78e84b51e7feb9b4101553f66b54c11b6a498e39fa0c59",
+    "crates/cli/hub.blood": "34a18d85fa194cc2724dca554747451eb545fb5c8074a2df6a53befd4310eb4a",
+    "crates/cli/hub_tests.blood": "cb307ef92a2769e5c1a1edfbb50903bb51ab20347495d8ac4e8a4c09978c1620",
+    "crates/cli/main.blood": "19899f49642317e4ac5bd1bd8ad1e0f8f6c49afad937d58cc73597df96ee7999",
+    "crates/cli/package.blood": "c1f722738d3c33b5a278ab2383d7ffeb04af09fbd258860b71ed7083b914eaf0",
+    "crates/cli/packed_tests.blood": "903dd205f8449184305de54900e1b5598b31b3ef291721dee90367de9d585da5",
+    "crates/cli/parity_tests.blood": "bc40c5c8989c5b80989cc00f4b2988e66b7198c0a62efac76de5d34bc063b071",
+    "crates/cli/reference_tests.blood": "a8e901265fa13b32d824ce14aefa6f76ffbda08875887e4a5d4b0ce8551dc8d8",
+    "crates/cli/reference_timing_tests.blood": "596a09a3c870b060cb66fc63a9a9b1bbb48810655f88f1ab072f4d6f11734888",
+    "crates/cli/region.blood": "f39dca9bad5280d31c78b4c825f250d39484a8d173e59a543810f43febadc046",
+    "crates/cli/region_tests.blood": "6edde2966ac649046d19e5c84a4eeef0472d24ad9cf061507f019bbd122baea1",
+    "crates/cli/tree.blood": "154f2809309b2b594d080d1b4f7d8bb045c1d22b31478da016a15c672f1fe3c5",
+    "crates/cli/tree_tests.blood": "ac611b6fb180e08d0c0c51a2f995f4500d03aa89d29dd9e5b2b9b52808c46bb1",
+    "crates/graph_csr/dijkstra.blood": "4aa97a189cf08b6f370ed0659c37bf396d36ae58065f52701a3db11cc64f89d8",
+    "crates/graph_csr/graph_tests.blood": "dad32502d63e0244ac9e57ef9382a2105aa1594d27524301b9b2d216e5f0c038",
+    "crates/graph_csr/heap.blood": "f873a6923ec4cf1d51b605c698857c1ffa58ae84483c81ebe9fb219ea7483397",
+    "crates/graph_csr/lib.blood": "eb59a547e2da5c64a1f577b83809bd880035a85ad46034d3851f9c44b6e74ac0",
+    "crates/graph_csr/package.blood": "5dfd5c0cd79e7093e08cc785081f6f55fbf8f12eb598251cbb6c504d90b13851",
+    "crates/graph_csr/reference.blood": "f68995a16ffa1e20fdaf249a903abd0b5b1215f471ef538b24217c3f8396e5c5",
+    "crates/graph_csr/reference_tests.blood": "995d4aa0916de7af212a5f33295273a44aeed2432d11c6ffd43cfbed470aa8aa",
+    "crates/wasm_kernel/lib.blood": "4085476dc591877551bc89e7709c36d85439c774993af5cf5e2d840fb1d20c34",
+    "crates/wasm_kernel/package.blood": "b4c44e3607400735a416ea61f28e1e7bbdf3b805f755223ab4c0a2e54a57b24a",
+    "crates/wasm_kernel/packed.blood": "136cbd39e1613503b1356857c9d6316c26414f0a574d177b608f40d6089693d2",
+    "data/bay-area/NOTICE.txt": "4f1ba6358d29844b6bf270fa349c5b8fce3a9561afc39c3443a5f6ff45cffa72",
+    "data/bay-area/README.md": "1c3c7958138aa37d6030acc4ec6cd86d77c103f17c90e932bd69505e57f6e074",
+    "data/bay-area/classes.bin.gz": "797c7fa923165eba0172b9cda3149a1a203d56f2a9c4f67976144d07f14e3d90",
+    "data/bay-area/coords.bin.gz": "3af8d4c6488bd92b0e094a140276777bc9b4e6449befd4304e5adb681a3ebaf7",
+    "data/bay-area/graph.bin.gz": "8c32e28bec1aeed81a17f8a85536ae994aaf257ab172fac9900c1ebb7be6ea03",
+    "data/bay-area/osm-ids.bin.gz": "567648d1cb0ccf19e8671ea227854b7b4664b39b4747a6e430fbf2c98743227e",
+    "data/bay-area/source.json": "c363ecfbbeb210a2f60f50105c55bd7d06756c3d4f2018473b44129c4eb91b7c",
+    "data/bay-area/verification.json": "14c35602979aee5aeb8070a823b14f09cf4ce2df28bcf56f3d0ff18d8c762319",
+    "data/new-york/NOTICE.txt": "2c023fe315949d4e9a9177bce8e1f949feca10f9aaf419863df86ee679212017",
+    "data/new-york/README.md": "6ac9e7649e13a4ba4df3541e52ab368736d17ae986726c91d9427466bc418790",
+    "data/new-york/classes.bin.gz": "d39b5a326291226cb6e5742cce6ba69f3b2fd8a47c54169c272023062a34e7a8",
+    "data/new-york/coords.bin.gz": "061ff051a98729cc7d744a33c06636fa78f23ca8a83f20cee0e0874abd68d0e2",
+    "data/new-york/graph.bin.gz": "64456bdb907b1d0c31b06f29dc0969f972848caa924b6c5b3e118c3b58e8a0bc",
+    "data/new-york/osm-ids.bin.gz": "75cb38b1e850ac96924257864277c6d74a104148b22b5d1c87a072c8bd9fe780",
+    "data/new-york/source.json": "6769357524c7925dc525705f1ad620b29de68b107252285b11dfbc57fbabcc5c",
+    "data/new-york/verification.json": "efe4661c09d7c8c2103acf4774678f40612f4fb32cecf3112969af69fc9c8a54",
+    "data/toronto/NOTICE.txt": "4ee1d9bc7eee75c20663d091fc20b03246b6f3c2af367ebe40976c85fdf26c2b",
+    "data/toronto/README.md": "46eb91e4b52fdd61a55760b67c6cd85fef91bc34a0e40950cc7959be9c1431ca",
+    "data/toronto/classes.bin.gz": "774322d6b6fb7ddd27e2d558f7020bcedd2a73b8321c4f7a3cafacd5654d785d",
+    "data/toronto/coords.bin.gz": "e3910fcd86e873a70a3fadbfa7664e873800c1a8ee37b03c8729589e15abaa5a",
+    "data/toronto/graph.bin.gz": "bbd6bb476b957da316721e198255d70d4229d4b8169b5c70b18ec9c614d008ef",
+    "data/toronto/osm-ids.bin.gz": "831e898c5c9ef222db18ddc25bf662c4f37ac58d33e92a88773313f00befd691",
+    "data/toronto/source.json": "018e0b63a95ebe502706e3d484dd169208e965e656f84a207f1ab16b94b05b31",
+    "data/toronto/verification.json": "fcc954adc040cdce3c82c145fc8b98d213f0e309febdbc702c94b48d20072088",
+    "docs/PACKED_VERIFICATION.md": "d9de19a2c093d82733a3175ac61e5a442f472944593ea2eca988807ad19135f0",
+    "docs/REGIONS.md": "365c28290d2a58aa587d5abc1ed0f97ab6a3aa0c4e361205ad50691576aacdef",
+    "package.lock": "e34efe66d70d0e706077c12f7d54d20d580468662c1a8163adfd351aa85bad3a",
+    "tests/packed/BAY.ranks": "f1c154e8cb0d2ba6959945cc29048259a5a2b398de526d80a7b184619425f6c8",
+    "tests/packed/NY.ranks": "d71fd7cf256e8b8e144e664956e28b5d413510ccc529a24194004f2219245e5f",
+    "tests/packed/bytes.json": "e95eea038f071bc87e0257657fac671b1796c99205a1c48bc0d30d926a8d62e0",
+    "tests/packed/golden.py": "171b666c2cab6717654c92cf417f26d586b2a19317849fad6946f8cb783343d5",
+    "tests/packed/pairs.py": "4933c50f87d0bb289e7f0271c4840214d4abf793edfd1387028067a812f6a772",
+    "tests/packed/rank_fixture.py": "9603b8df529bc1259abf2a6b3e71df0debcf87b2e731d949c8449010f1c915ec",
+    "tests/packed/raw_check.cpp": "c1675a69365e0d518fa0a4cc9399962794777b1389a10366cb51486d7b328510",
+    "tests/packed/rejections.py": "b419ece1a025ebb2448886713e9cd077c833359252cce17fda2a68d78f252735",
+    "tests/packed/rejections.txt": "20b7417a85635f67bc29d0e89266490b6792aec80c35cb35187fc0e049672a13",
+    "tools/reservation.py": "c692b9d6840dfc5ce8d9e8087e70629cdb3308ddcc4b04df5e24f7597df574de",
+    "tools/tree": "33e4696bd274f9e2b0c6e502f7fd599e789b8b0641cbfe90a13c540ed7d7887b",
+    "workspace.blood": "3e63e27cf79d0b702a7f93d053c9ca38f2f11672ee786dacfa46ba9f4e250db9"
+  },
+  "tools": [
+    "blood 0.0.25 (store vintage #e480e909)",
+    "7.3.10-6-omarchy",
+    "c++ (GCC) 16.2.1 20260810",
+    "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
+  ]
+}

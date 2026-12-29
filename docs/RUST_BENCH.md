@@ -4,6 +4,8 @@ Use [bench/build](../bench/build) and the [locked manifest](../bench/rust/Cargo.
 
 Both builds use `--locked`, optimization level 3, thin LTO, one codegen unit and `RUSTFLAGS="-C target-cpu=native"`. The `qualify` profile enables debug assertions and overflow checks. Release disables both. Ordinary assertions stay on in both profiles. Use two Cargo jobs, `RAYON_NUM_THREADS=2` for preparation and `OMP_NUM_THREADS=1`. Each server reuses one calculator on one query thread.
 
+Freeze the exact executable with each run. The main and isolated builds had identical `.text` sections within each profile, but their ELF build IDs and symbol tables differed. Compare snapshot hashes separately.
+
 ## What each call does
 
 | Engine | Source and public call | Limits |
@@ -24,6 +26,19 @@ The directed five-node fixture fails KIT's non-directed perfect assertion at `cu
 The largest original costs are 92,366 and 235,763. Each fits exactly in `f32`. Every nonnegative integer sum through 16,777,216 is exact. Larger candidates cannot round below that threshold or improve a regional shortest route. Check every finite `rs` answer for an integer in range. For all engines, verify directed edges, endpoints and checked `u64` sums against the original graph, then compare the entire cost stream with [Dijkstra](PACKED_VERIFICATION.md#frozen-regional-answers). Different tied routes can pass.
 
 Run `kit` in check mode before the common-order comparisons. Its `fix_order_and_build` rearranges RoutingKit's coordinate order for separator cells. The server saves that final permutation in `common.bin`, one little-endian external node ID per rank. Rodeapps normally uses inertial ordering with latitude then longitude. The METIS call in `rs` normally returns inverse ranks. For `rs-common`, invert the file before contraction. Check length, range and uniqueness in both profiles. Each CCH snapshot starts with a little-endian `u64` length and the final permutation. The `fast` snapshot stores ranks. The `faster` API exposes the two upward graphs without a total order.
+
+## Reproduction checks
+
+The isolated builds matched the frozen distances and original-edge checks for `faster-hub` on all 25 directed fixture pairs and each region's 10,000 final and 768 rank pairs. Both profiles produced identical snapshot bytes. The CH prefix matched each saved `faster` index byte for byte. The assertion build also passed 10,000 synthetic directed NY pairs, including 1,482 unreachable trips.
+
+| Region | CH bytes | Extra label bytes | SHA-256 of complete hub snapshot |
+|---|---:|---:|---|
+| NY | 33,254,734 | 661,334,492 | `63053d227766cb7f2a990adae461bde61acc46a5dbcd2ef74d75cbd3526988c4` |
+| BAY | 32,820,047 | 587,307,342 | `60a09ee8464ea566f8de2705ba04ce01646d89646514c861485ed602a60aac09` |
+
+Rehashing both saved profiles matched their manifests and each other for `fast`, `faster`, `rode`, `rs`, all three KIT variants, `rode-common` and `rs-common` in both regions. All saved `rs` weights were positive integers. Their maxima were 1,421,535 in NY and 2,678,719 in BAY with METIS, or 1,694,700 and 2,758,555 with the shared order.
+
+The three KIT variants, `rode-common` and `rs-common` used identical final orders. SHA-256 of the permutation alone was `8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c` in NY and `4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44` in BAY. Exclude the stale qualification-only `kit-common` snapshots. They contain the original RoutingKit permutations, with hash prefixes `daea64e1` and `4d087a8e`. The old `kit-perfect-common` attempts failed the contiguous-cell assertion at `separator_decomposition.rs:99` in both regions.
 
 ## Protocol and snapshots
 

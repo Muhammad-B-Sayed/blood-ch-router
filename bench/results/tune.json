@@ -1,0 +1,2253 @@
+{
+  "commit": "596f9980588c8a035c1521b3ccb18aed2b935ace",
+  "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+  "engines": [
+    "blood",
+    "blood-off",
+    "blood-four",
+    "blood-split",
+    "blood-lean",
+    "blood-four-split",
+    "blood-four-lean",
+    "blood-split-lean",
+    "blood-four-split-lean"
+  ],
+  "kernel": "7.3.10-6-omarchy",
+  "kind": "tune",
+  "main": [],
+  "regions": {
+    "BAY": {
+      "files": {
+        "common.bin": "4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44",
+        "coords.bin": "8332b8c55fcc9fa51fd92fead71f50e578025adfbf58d6cbfe0b7ee2a8df4903",
+        "final.answers": "aace533afd242b97aa6fd4d79258b34ea8a0f82328f072e488f3e92168207262",
+        "final.bin": "aa6fee0c13d894252407e11b162291f0748d5beb5f6a273fafcda5bb0314a177",
+        "graph.bin": "81ce0c0587f08ef9f31e0de639c294a558c875e57c0867fca2bb3ac1007eb397",
+        "order.bin": "4d087a8e97e57140a51af9f2630d21bb94f93cb61a316e15f45f5c4d6d366c05",
+        "rank-groups.bin": "8a04e2f39b6792cbd7f533f4ef6c8a70088baba0559d5e1e24f23baa8fba76c0",
+        "rank.bin": "3de17b7b4da287bf2e0a751f32a073f300ae8d98c87fe66b6edfc919849d8f54",
+        "roads.ch01": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760",
+        "sampleCosts": "1a259830a3a5752acc0814cc3b54c0a8c18f36076966251778a6d3412d9bca3a",
+        "tune.bin": "8c7bf5bec4efcfaa36f125ddd4369936139130101f08f31917e42521fe729378",
+        "warm.bin": "8896cb96772b52e936009bab3cd8c1550da3a8dab45380cc29705dce51475129"
+      },
+      "indexes": {
+        "blood": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "deb6279ec2a2a8800d3fc4f6d3f8effd6f7a31d7ed54047f093fcbd42e1693ec",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-four": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "16763ac75dd996ad761d08049e6079cdc41ea299f2aa4a7fd5c5a671b463bdff",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "dd56da3efd7abf6d1ec6e0579b6eefa67a1ed0edbe375456ba67c09a8b9e960e",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-four-lean": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "eb430f1e3d6845c9f6f050f0952747366374045b4eeab591a5c445f47e863f56",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "1c415a9b0e09a1d5fbdca1dc2d405b6b7348429e5613daf12ef71dea979455b8",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-four-split": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "f362974761ad22eb61e6d05f5204e2afc6f73acaf78781c1d6b4506a5a8ab55a",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "cada7ec7f574fc10e37ae7fe324fc9fdc0fc8413d27e2daad479ccffc5dfc067",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-four-split-lean": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "ed7fb6cf70777d182867d1e89386ad39002542dccd876f37991c285216eb0cec",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "bc7e2127e233fd02ffae15b908b0408dc0245d481dbdaf0bc0a0a46871fec1ce",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-lean": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "1326021beddb6406346d04d2c73bf66323f4728c6a922d1a0888f8742cfa3ca2",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "bd2c79bac908dc9ff5c7c83d35e24eecd861a7584cadb31e1d7afefd2e66dde2",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-off": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1901505,
+                11804400,
+                0,
+                0,
+                0,
+                2159608,
+                733806
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1901505,
+                11804400,
+                0,
+                0,
+                0,
+                2159608,
+                733806
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                66978,
+                396481,
+                0,
+                0,
+                0,
+                91723,
+                27327
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                66978,
+                396481,
+                0,
+                0,
+                0,
+                91723,
+                27327
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                390538,
+                2426908,
+                0,
+                0,
+                0,
+                443868,
+                150413
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                390538,
+                2426908,
+                0,
+                0,
+                0,
+                443868,
+                150413
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                195581,
+                1217289,
+                0,
+                0,
+                0,
+                221945,
+                75514
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                195581,
+                1217289,
+                0,
+                0,
+                0,
+                221945,
+                75514
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "3ada73016306fb63cc47646ecce304aaca031e3aa884f520de03e28a4a5af4c3",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-split": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "61cedce7d8aed0daadc77aceaaad977e528f0da7a65a361d717326e4ce214ed6",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "c01e25166d98b43c418e5047510565b2b4f72c41f63f15cf7f92dda4f7c9d0b9",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        },
+        "blood-split-lean": {
+          "arcs": 1546349,
+          "artifacts": {
+            "kernel.so": "6246f8fe5aa73bf88a827966feeb395a7bbdcf070e33abe1303d1927aabc598f",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "d4eff00a4aa7c2cb86d82ae4adc1b8876ab56f5dddff7d9205cf6a70dc4293b7",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "final-path": [
+              "c9e20b86c87a45c7ff40df8397039eec0f751e2676f2865610cf4d33fb63e9c9",
+              [
+                1218790,
+                4965370,
+                6119665,
+                174626,
+                174797,
+                1392907,
+                472028
+              ]
+            ],
+            "rank-distance": [
+              "7cdf32cb75e3e63436bbdd931a5dbf6e32f9281ea69cf90e0cdea4d524aad856",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "rank-path": [
+              "f494b157a36f8b29e6f075511d6cd581fa74b3475ff0ea8adaa8efbcfa72e618",
+              [
+                49126,
+                204460,
+                242197,
+                5472,
+                6097,
+                69121,
+                19790
+              ]
+            ],
+            "tune-distance": [
+              "9e49df0c88deb9cb91635635bfb298bc641053e2a4ccc0d6dffbb394001dc58f",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "tune-path": [
+              "97c3e042d8fa5331017224ee5a1c5d08c1824bdcf73c765e785c432093f2e305",
+              [
+                248348,
+                1009730,
+                1245014,
+                35833,
+                35477,
+                284189,
+                95698
+              ]
+            ],
+            "warm-distance": [
+              "ff18506cbc5a281e725bf455ca580e3c76acc59d8443b7c720b81da6b10d7304",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ],
+            "warm-path": [
+              "b38caa925682cf79e84c6cdfcd87d92106d7c246ba7b1927c76fa368690628ee",
+              [
+                124175,
+                506877,
+                623510,
+                17517,
+                17902,
+                142112,
+                48330
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "b72a7d3e5891789efe7b0c19c4803e9ac21f1ad509d266228e945986fc8465f8",
+          "index": "3abf968e32d9f74ae8c3a2001592bd6d6e6f68557a8c6ca0a6037913ffc03760"
+        }
+      }
+    },
+    "NY": {
+      "files": {
+        "common.bin": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+        "coords.bin": "664b8d3ef94919216e514eaf6409b7fbfe5ace89911c2e60daf7ed6a2be6a8c0",
+        "final.answers": "70fa215ac29987743530c34dec0f6d37c9028438de4ecbd4357fd871d0d61f9d",
+        "final.bin": "c74f63ba347d704ce0d67cb8cf1742e2b76777259400c54b5f38fd08f19e82f4",
+        "graph.bin": "b31026a99d470bbdd419bc1e10587aa0ce88460849758759d453691767ce40fa",
+        "order.bin": "daea64e1e1c614e5f6aa63c5e12fcff8ab757eedd55a9cb175a0fe9e50784853",
+        "rank-groups.bin": "0364363735cb6e021224cf8213ad10e2e33e416e58b0429d629324f146b3d72f",
+        "rank.bin": "d5791ef3188284ca48dfe7df6d7082d1693e0f7474a24299f43a59898a728330",
+        "roads.ch01": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8",
+        "sampleCosts": "141526072ec38cb22941f81ad48b8cbdd1b5d7d65db19c41987abd39d38135b7",
+        "tune.bin": "bf9b0a0aaa2aaaf8aaa28abdb0e9329e62e3033f33c27ec653d787c942af4396",
+        "warm.bin": "ccd340479986efcaf755d622db0f46f4e14b06fb5b88fe2d2433dfd0220adf74"
+      },
+      "indexes": {
+        "blood": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "deb6279ec2a2a8800d3fc4f6d3f8effd6f7a31d7ed54047f093fcbd42e1693ec",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-four": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "16763ac75dd996ad761d08049e6079cdc41ea299f2aa4a7fd5c5a671b463bdff",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "dd56da3efd7abf6d1ec6e0579b6eefa67a1ed0edbe375456ba67c09a8b9e960e",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-four-lean": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "eb430f1e3d6845c9f6f050f0952747366374045b4eeab591a5c445f47e863f56",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "1c415a9b0e09a1d5fbdca1dc2d405b6b7348429e5613daf12ef71dea979455b8",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-four-split": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "f362974761ad22eb61e6d05f5204e2afc6f73acaf78781c1d6b4506a5a8ab55a",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "cada7ec7f574fc10e37ae7fe324fc9fdc0fc8413d27e2daad479ccffc5dfc067",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-four-split-lean": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "ed7fb6cf70777d182867d1e89386ad39002542dccd876f37991c285216eb0cec",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "bc7e2127e233fd02ffae15b908b0408dc0245d481dbdaf0bc0a0a46871fec1ce",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-lean": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "1326021beddb6406346d04d2c73bf66323f4728c6a922d1a0888f8742cfa3ca2",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "bd2c79bac908dc9ff5c7c83d35e24eecd861a7584cadb31e1d7afefd2e66dde2",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-off": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "66520d39bf82c26b117ec682e6781a2cdf6f86d4bc3e092bba44b708e9bd40db",
+            "native-release": "67eaf34d2c6db89de0fff77adc0d8cb0a23bb23214a8f2799e0cd3a7ec56ca85"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                3159296,
+                25979334,
+                0,
+                0,
+                0,
+                3573764,
+                1546071
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                3159296,
+                25979334,
+                0,
+                0,
+                0,
+                3573764,
+                1546071
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                109740,
+                865531,
+                0,
+                0,
+                0,
+                150401,
+                57836
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                109740,
+                865531,
+                0,
+                0,
+                0,
+                150401,
+                57836
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                648416,
+                5368585,
+                0,
+                0,
+                0,
+                735949,
+                319809
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                648416,
+                5368585,
+                0,
+                0,
+                0,
+                735949,
+                319809
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                324739,
+                2678379,
+                0,
+                0,
+                0,
+                366866,
+                160652
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                324739,
+                2678379,
+                0,
+                0,
+                0,
+                366866,
+                160652
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "3ada73016306fb63cc47646ecce304aaca031e3aa884f520de03e28a4a5af4c3",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-split": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "61cedce7d8aed0daadc77aceaaad977e528f0da7a65a361d717326e4ce214ed6",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "c01e25166d98b43c418e5047510565b2b4f72c41f63f15cf7f92dda4f7c9d0b9",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        },
+        "blood-split-lean": {
+          "arcs": 1589480,
+          "artifacts": {
+            "kernel.so": "6246f8fe5aa73bf88a827966feeb395a7bbdcf070e33abe1303d1927aabc598f",
+            "native-split": "800238ac0cc85e60088615720e4a12a0fe089c9ae4dc2cb0b32cb10f2a65477f"
+          },
+          "certificates": {
+            "final-distance": [
+              "679ab44cf35b1e741d182d744740808ea17a526475d8ae0efac066b4e4e83b4e",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "final-path": [
+              "122310a5a343494e70cb2b5b5d572138fe82504810902dbac0f07e85f5147270",
+              [
+                1872183,
+                9127872,
+                11623460,
+                316663,
+                321725,
+                2111744,
+                934002
+              ]
+            ],
+            "rank-distance": [
+              "0c88f7f785429012599873badc7d41aa51241ee9b8b5f54b1a36e44d214ce9a9",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "rank-path": [
+              "12445e417b84d65dbe4979f43c614553d9b157bc8688f37629cbd59c86f7e311",
+              [
+                71830,
+                357703,
+                445093,
+                9555,
+                11964,
+                101822,
+                36918
+              ]
+            ],
+            "tune-distance": [
+              "00bb9eb99bdecfe98a73433a66c5ef8fae3bedf664adcd3bc115d17be5de0d78",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "tune-path": [
+              "00088173dca9cd2329989b698fa2a90a20fa01582cd31eee63913ee0a60bd565",
+              [
+                382911,
+                1875902,
+                2387358,
+                63958,
+                66755,
+                433107,
+                191760
+              ]
+            ],
+            "warm-distance": [
+              "839c6d74746a41fef8ad174151bc3cd1622c2f919de87ccfcce25dc3f974bf67",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ],
+            "warm-path": [
+              "a5861f96e40e577f5f075726f70ed36637aee9ed97ea069fc24b3548c94be575",
+              [
+                192810,
+                944544,
+                1201021,
+                33006,
+                32565,
+                217238,
+                97600
+              ]
+            ]
+          },
+          "checks": {
+            "final-distance": 10000,
+            "final-path": 10000,
+            "rank-distance": 768,
+            "rank-path": 768,
+            "tune-distance": 2048,
+            "tune-path": 2048,
+            "warm-distance": 1024,
+            "warm-path": 1024
+          },
+          "directed": "b72a7d3e5891789efe7b0c19c4803e9ac21f1ad509d266228e945986fc8465f8",
+          "index": "0c7c2618d073e252af854eae76d0bbf9d8e75ddb3a5d50801ef6ab62fc63b3c8"
+        }
+      }
+    }
+  },
+  "selection": "blood",
+  "shared": [],
+  "sources": {
+    "bench/audit.py": "18bf7ccc6fc0d823e834763fc7a1eca5349530d6a3af51b0c7256e5e33042977",
+    "bench/build": "d2e4b68d2f047e7381f776d9c7500b1ac708a8c707bdb48688e2e2640d4836d9",
+    "bench/candidate_test.blood": "b25ea842d48de46d911dd28f9da6db4f749e376185c037b624c317e824e2c61d",
+    "bench/candidates.py": "ecfdfb03c5a2560f4916ad467d729132a9471eb269f5de56a5a20bac3d05d4ff",
+    "bench/check_candidates.py": "62a83298adfbcf75c3345d73d0d4c303efaaa444d520451c591fa2787823eb56",
+    "bench/freeze.py": "a9b37655ceae2aebbd91b9709c8fae3a2bb423c9c6ecff6e3719b7c5fb1038c3",
+    "bench/measure.py": "189042aba6cd1e0e0336fd11cefe3a7a241d513b4210d95f29b8c83f0dd69c34",
+    "bench/native.cpp": "a17ee8649608b39050e3861485632f4d5ee1eee8f028f4873e5b1de51461e207",
+    "bench/oracle.py": "7a9ee17c9836d89040e64c2bf72149f69d597cb6dabeca09af8412049a70a94e",
+    "bench/qualify.py": "a6f4498a526af173a26e5883ad0df5f056e094a51e7ff205b1fec9b034feca67",
+    "bench/rust/Cargo.lock": "3963dda68afce2a6735a2afd35d517a2e54597f289fd47c06274432249865527",
+    "bench/rust/Cargo.toml": "27552bae2b508e4514d3c796d30c70a565810158170e2c6f41e9795caf5b2005",
+    "bench/rust/src/main.rs": "2c0d6e126a0bef7283015a3d393338cd7c1d612375c389879e966fb9ffeda000",
+    "bench/sources.py": "2ae2f567ca864f116de073fcb21916fae4cfcb112eedeb2adb7f31be55fb518e",
+    "bench/test_protocol.py": "4a179fa1ad01beb3965c9c1d6e068a71787b6b78794bb5a1fcb9e513b9809e98",
+    "bench/tune.py": "deeb29a5e8dc5ddfca9403bf5d1fd8fb44633ac5935f22bfde8e90034e6ac777",
+    "bench/wasm.mjs": "0c89bc7fa4f258ee5911d5b56fe7fb409df94d849562d2ddeaedc4dee3d418aa",
+    "crates/ch_format/lib.blood": "2c02335a484b0a848b906bd0851ce74f7fcb6cbffba31bdb92637aa09d526e1a",
+    "crates/ch_format/package.blood": "3b967ec1fca2e2e984fcc6aaeae524406b546146328fa4847ba76e1eaa957a2e",
+    "crates/ch_format/packed.blood": "5b833c72b1a9e8c98894b1f26b32c03f98e743aa61e6edcd6761ebb17eb3b537",
+    "crates/ch_format/packed_validate.blood": "4d4706fc95540660f7ba0afff76f8ed10a0a61b6cef94588c49b464ddb4c8f48",
+    "crates/ch_format/records.blood": "9e607856cdd2aaafdc199afa7d7c056c9ee453e41b0f4f4c9c1ccc16119baa7b",
+    "crates/ch_format/validate.blood": "a7d07d60fd551ad237ff8e74f1c9599f042a9e833b9590e2f6ce7936f4de8bf4",
+    "crates/ch_format/validation_tests.blood": "ae0cc77834b2f6c641eb4e3161ed147a8d525bf5d2620b04a692a7ce60c2a513",
+    "crates/ch_prep/build_tests.blood": "5ae0d0637a0bc77fa73a0a3189a6d8a341d52192bf1ed64970385338b6fe18c3",
+    "crates/ch_prep/lib.blood": "ac1f58338f69cc69905e46efd4265145d71491d5d12642a6bbb6c9782df3b83b",
+    "crates/ch_prep/order.blood": "47de50cce8054ddd4512a4170ac473c6c1c18fae4cc75f57e0f9896bf1359980",
+    "crates/ch_prep/pack.blood": "96956bcfd3210a14834d6c5f02ca27f6fbc93d1724f48d0fe0e932b9ff3a47fe",
+    "crates/ch_prep/package.blood": "59bbd4b4852e95b6829e2e778b36f09509547c5737fcccfebb8900a38340eafd",
+    "crates/ch_prep/survivors.blood": "6db51cca7d8b587b5941e0dd69816b11e1b49e853c2b345793cea605f045f397",
+    "crates/ch_prep/witness.blood": "6a53e3c54879b9b50359e5342cdb7a877b1862178cc7c8515f52b87607a1673e",
+    "crates/ch_prep/witness_tests.blood": "e87179a312c2d2458d143eaadfbbb6483998db724a4f986649c805b5e727bdd0",
+    "crates/ch_query/hub.blood": "f7dbd4f09b34eff23dadaaabea60123e0b0aa3f47a4c3b541b96ecdb87bc80a7",
+    "crates/ch_query/hub_build.blood": "a53958c625dddc31d802b6fc191e28c73dc4c559c8d223ecdd51d5e5f33ca03f",
+    "crates/ch_query/hub_snapshot.blood": "530cc0065d9e0fa279cd03d69c49e7d1928068f361463c256fd38ad885ba6596",
+    "crates/ch_query/hub_tests.blood": "78cac18fceb4975d3bdb75c1bf875658713a46d1c4bb102881518ec74b52080c",
+    "crates/ch_query/lib.blood": "8484169ac9c54a872173866fb666952eb11ddf85ea782b57afc1260fca53190e",
+    "crates/ch_query/package.blood": "54d9dec5d31dc1a481f4794c2dee22467b0f24bfe97123682eccf9a019b904fe",
+    "crates/ch_query/packed.blood": "72a8fe12a259dee745e13320c4bd63ff3b8ffb9b7d9612d498039754825d36e5",
+    "crates/ch_query/query_tests.blood": "cd8fa0e7395a9da47bb982218cca6b8e596bf2a46d955d5c05a7dc14397ef2f6",
+    "crates/ch_query/rank_heap.blood": "36ffca0c3122496d72755d241009721ff3f56e5f28259312203c8fe2eaddf5ee",
+    "crates/ch_query/search.blood": "60a6c035b917cb8bc971ba69a0b1fb5d11500b45ca1d74dd5bb2ce54aa85af85",
+    "crates/ch_query/unpack.blood": "3237ddedf258a7f3f4d677b18d4e1f222c012588fef976e7bf1348cfe8370d6b",
+    "crates/cli/campaign_tests.blood": "de0bf188cc0f33b00c63f4a9cae334a070849f9887a2e691ce5c9e8b1e622485",
+    "crates/cli/fixtures_tests.blood": "d48fa65e19f3961c8f78e84b51e7feb9b4101553f66b54c11b6a498e39fa0c59",
+    "crates/cli/hub.blood": "34a18d85fa194cc2724dca554747451eb545fb5c8074a2df6a53befd4310eb4a",
+    "crates/cli/hub_tests.blood": "cb307ef92a2769e5c1a1edfbb50903bb51ab20347495d8ac4e8a4c09978c1620",
+    "crates/cli/main.blood": "c2c9946675e1214a08221cb38b15624979d65a3ca94bac969db4b478898e672b",
+    "crates/cli/package.blood": "c1f722738d3c33b5a278ab2383d7ffeb04af09fbd258860b71ed7083b914eaf0",
+    "crates/cli/packed_tests.blood": "903dd205f8449184305de54900e1b5598b31b3ef291721dee90367de9d585da5",
+    "crates/cli/parity_tests.blood": "bc40c5c8989c5b80989cc00f4b2988e66b7198c0a62efac76de5d34bc063b071",
+    "crates/cli/reference_tests.blood": "a8e901265fa13b32d824ce14aefa6f76ffbda08875887e4a5d4b0ce8551dc8d8",
+    "crates/cli/reference_timing_tests.blood": "596a09a3c870b060cb66fc63a9a9b1bbb48810655f88f1ab072f4d6f11734888",
+    "crates/cli/region.blood": "4ef7e588201591351a973111d691bb32312f38887c421a8e6d118168840155bb",
+    "crates/cli/region_tests.blood": "1144130d569b125f6afb6cbe14e6ec765d041213507178f5a85382b4d0b23573",
+    "crates/graph_csr/dijkstra.blood": "4aa97a189cf08b6f370ed0659c37bf396d36ae58065f52701a3db11cc64f89d8",
+    "crates/graph_csr/graph_tests.blood": "dad32502d63e0244ac9e57ef9382a2105aa1594d27524301b9b2d216e5f0c038",
+    "crates/graph_csr/heap.blood": "f873a6923ec4cf1d51b605c698857c1ffa58ae84483c81ebe9fb219ea7483397",
+    "crates/graph_csr/lib.blood": "eb59a547e2da5c64a1f577b83809bd880035a85ad46034d3851f9c44b6e74ac0",
+    "crates/graph_csr/package.blood": "5dfd5c0cd79e7093e08cc785081f6f55fbf8f12eb598251cbb6c504d90b13851",
+    "crates/graph_csr/reference.blood": "f68995a16ffa1e20fdaf249a903abd0b5b1215f471ef538b24217c3f8396e5c5",
+    "crates/graph_csr/reference_tests.blood": "995d4aa0916de7af212a5f33295273a44aeed2432d11c6ffd43cfbed470aa8aa",
+    "crates/wasm_kernel/lib.blood": "4085476dc591877551bc89e7709c36d85439c774993af5cf5e2d840fb1d20c34",
+    "crates/wasm_kernel/package.blood": "b4c44e3607400735a416ea61f28e1e7bbdf3b805f755223ab4c0a2e54a57b24a",
+    "crates/wasm_kernel/packed.blood": "136cbd39e1613503b1356857c9d6316c26414f0a574d177b608f40d6089693d2",
+    "demo/router.mjs": "1a06e52e8df7c8523b0ee2b388be49c15d4df8442e65640134209a6002c79f39",
+    "docs/PACKED_VERIFICATION.md": "e582133988d79c5359f6ebd66917f67222f5188d551333823c9c9dd8ecb7873b",
+    "docs/REGIONS.md": "365c28290d2a58aa587d5abc1ed0f97ab6a3aa0c4e361205ad50691576aacdef",
+    "package.lock": "e34efe66d70d0e706077c12f7d54d20d580468662c1a8163adfd351aa85bad3a",
+    "tests/packed/BAY.ranks": "f1c154e8cb0d2ba6959945cc29048259a5a2b398de526d80a7b184619425f6c8",
+    "tests/packed/NY.ranks": "d71fd7cf256e8b8e144e664956e28b5d413510ccc529a24194004f2219245e5f",
+    "tests/packed/bytes.json": "e95eea038f071bc87e0257657fac671b1796c99205a1c48bc0d30d926a8d62e0",
+    "tests/packed/golden.py": "171b666c2cab6717654c92cf417f26d586b2a19317849fad6946f8cb783343d5",
+    "tests/packed/pairs.py": "4933c50f87d0bb289e7f0271c4840214d4abf793edfd1387028067a812f6a772",
+    "tests/packed/rank_fixture.py": "9603b8df529bc1259abf2a6b3e71df0debcf87b2e731d949c8449010f1c915ec",
+    "tests/packed/raw_check.cpp": "c1675a69365e0d518fa0a4cc9399962794777b1389a10366cb51486d7b328510",
+    "tests/packed/rejections.py": "b419ece1a025ebb2448886713e9cd077c833359252cce17fda2a68d78f252735",
+    "tests/packed/rejections.txt": "20b7417a85635f67bc29d0e89266490b6792aec80c35cb35187fc0e049672a13",
+    "workspace.blood": "3e63e27cf79d0b702a7f93d053c9ca38f2f11672ee786dacfa46ba9f4e250db9"
+  },
+  "tools": [
+    "blood 0.0.25 (store vintage #e480e909)",
+    "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)",
+    "c++ (GCC) 16.2.1 20260810",
+    "clang version 23.1.5",
+    "v26.13.0",
+    "Python 3.14.10"
+  ]
+}

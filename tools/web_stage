@@ -6,7 +6,7 @@ if [ -f "$(pwd)/../_coord/gate.py" ]; then
 fi
 mkdir -p build
 blood --frozen build cli.main -o build/blood-ch-router
-blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+sh tools/build_map_kernel
 for city in TO NYC SF; do
   python3 tools/toronto.py --city "$city"
   build/blood-ch-router prepare --milliseconds "build/regions/$city"
@@ -16,5 +16,6 @@ python3 tools/web_assets.py
 if [ "$#" -gt 0 ]; then
   blood --frozen build wasm_kernel --release --opt 3 --emit cdylib -o build/ch_kernel.so
   node tests/map/hosted.mjs
+  if [ "${MAP_WEBKIT:-0}" = 1 ]; then node tests/map/webkit.mjs; fi
 fi
 python3 tools/package_maps.py

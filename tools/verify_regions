@@ -14,7 +14,7 @@ run_gated() {
 if [ "$#" = 0 ]; then set -- NY BAY directed; fi
 run_gated sh -ec '
   mkdir -p build
-  blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+  sh tools/build_map_kernel
 '
 for region in "$@"; do
   case "$region" in NY|BAY|directed|TO|NYC|SF) ;; *) echo "unknown region" >&2; exit 2;; esac

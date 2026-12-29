@@ -64,6 +64,10 @@ Photon's [public demo server](https://github.com/komoot/photon#demo-server) is f
 
 ## Browser checks
 
+The browser build uses scalar WebAssembly. With SIMD128 enabled, Linux WebKit 26.4 rejected valid map indexes with error 28. The scalar build runs the same integrity checks and routing code. Native benchmarks keep their existing compiler flags.
+
+With Playwright WebKit installed, run `MAP_WEBKIT=1 ./tools/build_web --verify` to include a mobile WebKit check. You can also run `node tests/map/webkit.mjs` against the built files with Playwright on the Node module path. It loads each city and opens a sample trip. Set `WEBKIT` to override the browser executable.
+
 Run `./tools/verify_regions TO NYC SF` for the full road verification. It needs a C++17 compiler for the independent reference search. The native tests check all trips against Dijkstra on the original graph. A second implementation reads the raw directed edges. The WebAssembly replay checks distance, meeting vertex, all nodes and edge IDs across both search modes. The first two queries in each region test a one-way street and its detour back.
 
 The [Playwright suite](../tests/map/hosted.mjs) serves the generated site on a temporary loopback port under a subdirectory. It checks that a popular trip in each city shows the rounded route cost within a plausible daytime range. It also checks that suburban trips on Highway 407, the West Shore Expressway and the Bayshore Freeway average between 55 and 90 km/h. It checks the map, location suggestions, native route bytes, drawn geometry, units, reversal, dragging, cache reuse, cancelled loads and error recovery. It uses live map tiles. Routine runs use local responses for Photon. Set `MAP_LIVE_SEARCH=1` for a small live address and reverse lookup check. Set `MAP_SCREENSHOTS=1` to save the screen captures in `build/screenshots/`.

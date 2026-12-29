@@ -20,7 +20,7 @@ run_gated() {
   fi
 }
 run_gated sh -ec '
-  blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+  sh tools/build_map_kernel
   node demo/build.mjs
   if [ "$#" = 0 ]; then
     blood --frozen build wasm_kernel --release --opt 3 --emit cdylib -o build/ch_kernel.so

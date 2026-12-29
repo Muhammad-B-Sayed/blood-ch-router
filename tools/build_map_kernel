@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run inside the caller's build slot. WebKit can miscompile the SIMD128
+# checksum code for large road indexes. Keep the same validation in scalar Wasm.
+set -eu
+BLOOD_CPU=-mno-simd128 blood --frozen build wasm_kernel --release --opt 3 \
+  --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm

@@ -33,7 +33,7 @@ run_gated sh -ec '
   blood --frozen build cli.main -o build/blood-ch-router
   build/blood-ch-router
   python3 tools/check_boundaries.py
-  blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+  sh tools/build_map_kernel
   node tools/check_kernel.mjs
   tools/verify_packed
   tools/check_alloc_control

@@ -4,7 +4,9 @@ Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare t
 
 ## Try the web demo
 
-Run `./tools/build_web --verify` to build and test a static site in `build/web-demo/`. It opens on Toronto. Use **Try a one-way street**, then reverse the route to see the detour. Switch to New York or Bay Area without reloading the page. See the [web build and preview instructions](docs/WEB.md).
+**[Try the live Route Atlas demo](https://blood-ch-router.muhammadsayed.workers.dev)** (runs 100% client-side in WebAssembly on Toronto, New York, and Bay Area).
+
+To build and test the static site locally in `build/web-demo/`, run `./tools/build_web --verify`. It opens on Toronto. Use **Try a one-way street**, then reverse the route to see the detour. Switch to New York or Bay Area without reloading the page. See the [web build and preview instructions](docs/WEB.md).
 
 Toronto uses a [pinned road network](data/toronto/README.md) from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Driving times estimate travel at fixed speeds. The historical DIMACS maps use relative scores.
 

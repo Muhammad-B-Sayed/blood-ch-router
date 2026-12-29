@@ -15,6 +15,35 @@ Open `build/map.html` directly in Chromium. Select `build/ch_kernel.wasm`, then 
 
 The map shows the cost in the source data's units. It cannot give an arrival time. The timer repeats the selected query with a warm cache. See the [browser checks](docs/MAP.md) for file validation, route comparisons and timer limits.
 
+## How fast is a trip?
+
+For full routes, the optional native hub index had the lowest median time among the tested engines on both maps. It precomputes two lists of reachable hubs per vertex and stores expanded shortcuts. The extra storage matters. The New York snapshot takes 828 MB, compared with 66 MB for the packed index. Rust `faster_paths` with hub labels won the distance-only comparison. The packed Blood router trailed RoutingKit CH in all four columns.
+
+Median microseconds per query on one AMD Ryzen 9 8945HS core, using the same 10,000 distinct trips per region. Lower is faster. A path includes the original nodes. Blood also returns original edge IDs.
+
+| Engine | NY distance | NY path | BAY distance | BAY path |
+|---|---:|---:|---:|---:|
+| Blood packed CH, four-way heap | 19.527 | 34.996 | 12.704 | 29.765 |
+| Blood Wasm in Node, binary heap | 22.722 | 44.033 | 14.888 | 39.013 |
+| RoutingKit CH | 10.620 | 15.780 | 7.905 | 12.884 |
+| RoutingKit CCH | 10.971 | 38.192 | 7.003 | 33.753 |
+| RoutingKit CCH perfect | 20.388 | 26.489 | 13.836 | 19.406 |
+| Rust fast_paths | n/a | 24.045 | n/a | 19.126 |
+| Rust faster_paths CH | 39.244 | 51.768 | 28.583 | 39.824 |
+| Rust Rodeapps cch | n/a | 39.654 | n/a | 34.975 |
+| Rust cch-rs | 17.203 | 28.954 | 9.418 | 21.330 |
+| Rust KIT CCH | 10.960 | 21.481 | 7.133 | 17.903 |
+| Rust KIT perfect, symmetric only | 7.834 | 16.921 | 5.310 | 14.787 |
+| Rust KIT directed perfect | 8.045 | 16.892 | 5.230 | 14.688 |
+| Blood native hub labels | 0.752 | 3.076 | 0.671 | 3.066 |
+| Rust faster_paths hub labels | 0.692 | 10.790 | 0.642 | 12.564 |
+
+The real graphs happen to have an equal-cost reverse for every arc. A separate synthetic graph tests one-way streets and unreachable pairs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
+
+New York needed 20.23 seconds to contract and 0.29 seconds to pack. Building the optional hub index then took another 4.67 seconds including loading and validation. The Bay Area took 9.27 seconds to contract, 0.29 seconds to pack and another 3.36 seconds for hub labels. The Bay Area snapshots take 63 MB packed or 711 MB with hub labels. These are decimal file sizes. See [memory, first calls, means, tails and trip lengths](docs/MEASUREMENTS.md) for all engines.
+
+The [reproduction guide](docs/BENCHMARK.md) covers the [native hub index](docs/HUB.md), [rival versions](docs/RIVALS.md), [Rust patches](docs/RUST_BENCH.md), [raw observations](bench/results) and the independent [Dijkstra sample](crates/cli/reference_timing_tests.blood). The [first New York attempt](bench/results/interrupted) lost its reservation. Its 596 incomplete pass records are excluded. The complete replacement used the same frozen programs and inputs. The comparison measures local queries on historical data. It cannot establish how a live service such as Google Maps would perform on a different road network.
+
 ## Milestone 1
 
 - `graph_csr.build_csr` rejects invalid endpoints and zero weights, drops valid loops and keeps the lightest edge for each ordered pair. Forward and reverse rows refer to the same stable edge IDs. The default budget for array payloads is 4 GiB minus one byte. It excludes allocator overhead and other process memory. Sorting happens in place. Use `build_with_budget` to choose a different limit.
@@ -36,10 +65,6 @@ The packed query reads a target rank, an edge ID and a 64-bit weight together. I
 Run `./tools/verify_regions` to prepare and check New York, the Bay Area and a synthetic one-way New York variant. Use `./tools/verify_regions NY` for just New York. The tool retrieves [pinned inputs](docs/REGIONS.md) on first use, then works with the local copies. Generated files stay under `build/regions`. The native command `build/blood-ch-router prepare build/regions/NY` rebuilds the CH01 and CO01 files from normalized inputs. Run that command under the shared host coordinator.
 
 The DIMACS networks use integer travel-time scores without a reliable conversion to minutes. The two published graphs are symmetric and contain known gaps. Keep the synthetic one-way checks separate from comparisons on real networks.
-
-## Regional comparisons
-
-The [benchmark protocol](docs/BENCHMARK.md) separates cost queries, materialized routes and Dijkstra references. The [optional native hub index](docs/HUB.md) stores two lists per vertex and pre-expands shortcuts. It trades more preparation and memory for less work on each trip. The browser uses the smaller packed CH01.
 
 ## Running checks
 

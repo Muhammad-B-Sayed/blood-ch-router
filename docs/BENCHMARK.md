@@ -2,6 +2,12 @@
 
 Each run uses the same [New York and Bay Area graphs](REGIONS.md), positive integer weights and external vertex IDs. The two real graphs are symmetric. The [separate one-way checks](PACKED_VERIFICATION.md) cover direction and unreachable trips. DIMACS costs do not have a reliable conversion to seconds.
 
+## Published run
+
+The [tuning freeze](../bench/results/tune.json) pins the native programs. The [release freeze](../bench/results/final.json) pins all measured configurations. The earlier preflight file predates the order and verification corrections. It produced no timing data. The native driver loads `build/m4/four/kernel.so` with its generated header, built by [the candidate script](../bench/candidates.py). The public baseline and Wasm kernel use the original binary heap. Both heaps use external IDs to decide equal-distance ties.
+
+The [interrupted New York attempt](../bench/results/interrupted) produced 596 pass records before shutdown. It supplies no reported observations. The replacement [guard](../tools/reservation.py) waits for coordinator exit and stops the entire measurement group if necessary. It made no change to the frozen binaries or timing loops. Both completed runs retained all 1,700 passes each. Use `./tools/benchmark audit` to verify saved samples without rebuilding any engine, or `./tools/benchmark report` to print the result tables after coordinator admission.
+
 ## Reproduce the experiment
 
 Use the pinned Blood toolchain, Node, Python 3.11 or later, a C++17 compiler with OpenMP, and the [Rust toolchain and lock](RUST_BENCH.md). Run from the project root on the shared Linux machine. Each wrapper obtains its own CPU and memory reservation. The benchmark needs logical CPUs 4 and 6 for preparation. It pins the calling thread on CPU 4 for queries. Both are separate physical cores here. The first build downloads the pinned sources. The comparison code never accesses the network during a timing run.

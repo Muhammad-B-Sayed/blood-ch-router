@@ -84,7 +84,12 @@ priv fn check_pairs(h: ch_query.TreeIndex, mut s: ch_query.TreeScratch,
         let src = std.bytes.load_u32_le(pairs,8*i)
         let dst = std.bytes.load_u32_le(pairs,8*i+4)
         let answer = ch_query.query_tree(h,mut s,src,dst,!path)?
+        if (answer.distance == graph_csr.INF_DIST) != (answer.meeting == graph_csr.NO_ID) {
+            fail graph_csr.Error.InvalidPath
+        }
         if path { check_path(raw,src,dst,answer,s)? }
+        else if answer.node_count != 0 || answer.edge_count != 0 ||
+            s.nodes().len() != 0 || s.edges().len() != 0 { fail graph_csr.Error.InvalidPath }
         costs.push_u64_le(answer.distance)
     }
     std.sys.Fs.write("${out}.costs",costs)?
@@ -104,6 +109,10 @@ priv fn measure(h: ch_query.TreeIndex, mut s: ch_query.TreeScratch, pairs: [u8],
         let answer = ch_query.query_tree(h,mut s,src,dst,!path)?
         let _ = answer.distance.black_box()
         let _ = answer.node_count.black_box()
+        if path && answer.edge_count > 0 {
+            let _ = s.nodes()[answer.node_count.to_u64()-1].black_box()
+            let _ = s.edges()[answer.edge_count.to_u64()-1].black_box()
+        }
         if stamp { samples.push_u64_le(std.sys.Clock.now()-start) }
     }
     let elapsed = std.sys.Clock.now()-begin

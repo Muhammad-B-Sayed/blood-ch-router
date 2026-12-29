@@ -187,6 +187,7 @@ pub struct TreeIndex {
     priv codes: Vec<PairCode>
     priv wide: Vec<u64>
     priv levels: u32
+    priv short: bool = false
 }
 
 pub fn TreeIndex.node_count(h: TreeIndex) -> u32 { h.rank.len().to_u32() }
@@ -246,5 +247,6 @@ pub fn build_tree(g: graph_csr.CsrGraph, order: [u32], limit: u64) -> TreeIndex 
         }
         h.rows.push(TreeRow { parent,depth:depth[i],begin,middle,end:h.edges.len().to_u32(),node:order[i] })
     }
+    h.short = levels <= 1024 && h.edges.len() <= 4194304 && short_labels(c)
     move h
 }

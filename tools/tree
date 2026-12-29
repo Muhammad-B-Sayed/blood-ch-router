@@ -1,0 +1,32 @@
+#!/bin/sh
+# Standalone native experiment, run from the repository root.
+set -eu
+export ROUTER_RESULTS="${ROUTER_RESULTS:-bench/v2-results/release}"
+export BLOOD_CPU=native BLOOD_NO_VERDICT_CACHE=1
+gate="$(pwd)/../_coord/gate.py"
+reserve() {
+  profile=$1
+  shift
+  if [ -f "$gate" ]; then
+    python3 "$gate" status
+    python3 "$gate" run --project blood-ch-router --profile "$profile" --timeout 14400 -- "$@"
+  elif [ "$profile" = blood ]; then
+    "$@"
+  else
+    echo "Timings require the shared benchmark coordinator." >&2
+    exit 1
+  fi
+}
+case "$1" in
+  check) reserve blood sh -ec '
+    mkdir -p build/v2
+    blood --frozen test --engine native --release -k "tree query"
+    blood --frozen test --engine native --release -k "tree query directed multigraphs" --seeds 20261229:2048
+    blood --frozen build cli.tree.main --dev -o build/v2/tree-dev
+    blood --frozen build cli.tree.main --release --opt 3 -o build/v2/tree
+    python3 -u bench/tree.py check' ;;
+  trial) reserve bench python3 -u bench/tree.py trial "$2" ;;
+  freeze|audit) reserve blood python3 -u bench/tree_release.py "$1" ;;
+  final) shift; reserve bench python3 -c 'import sys; sys.path.insert(0,"tools"); import reservation; reservation.supervise([sys.executable,"-u","bench/tree_release.py","final",*sys.argv[1:]])' "$@" ;;
+  *) echo "usage: tools/tree check|trial NAME|freeze|final|audit" >&2; exit 2 ;;
+esac

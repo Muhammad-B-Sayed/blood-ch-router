@@ -1,0 +1,92 @@
+namespace ch_query
+
+// A label uses 32 bits for the distance, 22 for the chosen upward edge
+// and 10 for the predecessor depth. Along a chain edge numbers increase,
+// so unsigned minimum retains the first equal-cost predecessor.
+priv const TREE_COST_BITS: u64 = 18446744069414584320
+priv const TREE_DEAD: u64 = 4294967295
+
+// Direct longest-path certificate over both upward DAGs. A bound on final
+// shortest distances alone would not protect tentative additions.
+priv fn short_labels(c: Completion) -> bool {
+    let forward = Vec.filled<u64>(c.rank.len(),0)
+    let backward = Vec.filled<u64>(c.rank.len(),0)
+    for u in 0..c.rank.len() {
+        for j in c.start[u].to_u64()..c.start[u+1].to_u64() {
+            let v = c.head[j].to_u64()
+            let a = c.up[j]
+            if !a.pruned && a.weight != TREE_INF {
+                let d = graph_csr.add_distance(forward[u],a.weight)
+                if d >= TREE_DEAD { return false }
+                if d > forward[v] { forward[v] = d }
+            }
+            let b = c.down[j]
+            if !b.pruned && b.weight != TREE_INF {
+                let d = graph_csr.add_distance(backward[u],b.weight)
+                if d >= TREE_DEAD { return false }
+                if d > backward[v] { backward[v] = d }
+            }
+        }
+    }
+    true
+}
+
+// All three fields fit by the certificate and the two build-time limits.
+// This specialization never needs the wide table or a second parent store.
+@overflow(wrap)
+priv fn spread(edges: [TreeEdge], mut label: [u64], begin: u32, end: u32, value: u64, depth: u32) {
+    let base = (value & TREE_COST_BITS) | depth.to_u64()
+    for i in begin.to_u64()..end.to_u64() {
+        let e = edges[i]
+        let dst = e.depth.to_u64()
+        let candidate = (base + (e.weight.to_u64() << 32)) | (i << 10)
+        label[dst] = std.num.min(label[dst],candidate)
+    }
+}
+
+priv fn ascend_short(h: TreeIndex, mut left: [u64], mut right: [u64], a: u32, b: u32) -> TreePeak {
+    let u = a
+    let v = b
+    for i in 0..h.levels.to_u64() {
+        left[i] = TREE_INF
+        right[i] = TREE_INF
+    }
+    left[h.rows[u.to_u64()].depth.to_u64()] = 0
+    right[h.rows[v.to_u64()].depth.to_u64()] = 0
+    while u != v {
+        if u < v {
+            let r = h.rows[u.to_u64()]
+            let d = left[r.depth.to_u64()]
+            if d != TREE_INF { spread(h.edges,mut left,r.begin,r.middle,d,r.depth) }
+            u = r.parent
+        } else {
+            let r = h.rows[v.to_u64()]
+            let d = right[r.depth.to_u64()]
+            if d != TREE_INF { spread(h.edges,mut right,r.middle,r.end,d,r.depth) }
+            v = r.parent
+        }
+    }
+    let peak = TreePeak {}
+    while u != TREE_NONE {
+        let r = h.rows[u.to_u64()]
+        let k = r.depth.to_u64()
+        let x = left[k]
+        let y = right[k]
+        if x != TREE_INF && y != TREE_INF {
+            let sum = (x >> 32)+(y >> 32)
+            if sum < peak.cost || (sum == peak.cost && r.node < peak.node) {
+                peak = TreePeak { cost:sum, depth:r.depth, node:r.node }
+            }
+        }
+        if x != TREE_INF && x >> 32 < peak.cost { spread(h.edges,mut left,r.begin,r.middle,x,r.depth) }
+        if y != TREE_INF && y >> 32 < peak.cost { spread(h.edges,mut right,r.middle,r.end,y,r.depth) }
+        u = r.parent
+    }
+    peak
+}
+
+priv fn trace_step(arm: Arm, compact: [u64], depth: u32, short: bool) -> Step {
+    if !short { return arm.via[depth.to_u64()] }
+    let code = compact[depth.to_u64()]
+    Step { deeper:(code & 1023).to_u32(),edge:((code >> 10) & 4194303).to_u32() }
+}

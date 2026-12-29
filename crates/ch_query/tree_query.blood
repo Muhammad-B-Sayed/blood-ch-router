@@ -16,6 +16,8 @@ priv fn tree_arm(levels: u64) -> Arm {
 }
 
 pub struct TreeScratch {
+    priv compact_f: Vec<u64>
+    priv compact_b: Vec<u64>
     priv left: Arm
     priv right: Arm
     priv stack: Vec<u32>
@@ -27,7 +29,9 @@ pub struct TreeScratch {
 pub fn TreeScratch.new(h: TreeIndex) -> TreeScratch {
     let n = h.rank.len()
     let d = h.levels.to_u64()
-    TreeScratch { left:tree_arm(d), right:tree_arm(d), stack:Vec.filled<u32>(n,0),
+    let small = std.num.min(d,1024u64)
+    TreeScratch { compact_f:Vec.filled<u64>(small,TREE_INF),compact_b:Vec.filled<u64>(small,TREE_INF),
+        left:tree_arm(d), right:tree_arm(d), stack:Vec.filled<u32>(n,0),
         route:Vec.filled<u32>(n,0), ids:Vec.filled<u32>(n,0) }
 }
 
@@ -132,7 +136,8 @@ pub fn query_tree(h: TreeIndex, mut s: TreeScratch, src: u32, dst: u32, distance
     if s.left.dist.len() < h.levels.to_u64() || (!distance_only && s.route.len() < n) { fail .Capacity }
     let a = h.rank[src.to_u64()]
     let b = h.rank[dst.to_u64()]
-    let peak = ascend(h,mut s.left,mut s.right,a,b,!distance_only)
+    let peak = if h.short { ascend_short(h,mut s.compact_f,mut s.compact_b,a,b) }
+        else { ascend(h,mut s.left,mut s.right,a,b,!distance_only) }
     if distance_only || peak.cost == TREE_INF {
         return Answer { distance:peak.cost,meeting:peak.node,node_count:0,edge_count:0 }
     }
@@ -141,7 +146,7 @@ pub fn query_tree(h: TreeIndex, mut s: TreeScratch, src: u32, dst: u32, distance
     let depth = peak.depth
     let count: u64 = 0
     while depth != from {
-        let part = s.left.via[depth.to_u64()]
+        let part = trace_step(s.left,s.compact_f,depth,h.short)
         if part.deeper <= depth || part.deeper > from { fail .ChainLimit }
         s.stack[count] = part.edge
         count += 1
@@ -153,7 +158,7 @@ pub fn query_tree(h: TreeIndex, mut s: TreeScratch, src: u32, dst: u32, distance
     emit_tree(h,mut s,count,mut size,mut visits)?
     depth = peak.depth
     while depth != to {
-        let part = s.right.via[depth.to_u64()]
+        let part = trace_step(s.right,s.compact_b,depth,h.short)
         if part.deeper <= depth || part.deeper > to { fail .ChainLimit }
         s.stack[0] = part.edge
         emit_tree(h,mut s,1,mut size,mut visits)?
@@ -171,6 +176,7 @@ pub fn TreeIndex.snapshot_chunk(h: TreeIndex, mut data: Vec<u8>, cursor: u64) ->
         data.push_u32_le(h.edges.len().to_u32())
         data.push_u32_le(h.wide.len().to_u32())
         data.push_u32_le(h.levels)
+        data.push_u32_le(if h.short { 1u32 } else { 0u32 })
     }
     let n = h.rows.len()
     let total = n+h.edges.len()

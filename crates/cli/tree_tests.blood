@@ -53,3 +53,14 @@ test "tree query directed multigraphs" (seed: u64) {
     for i in 0..n { order.push((n-1-i).to_u32()) }
     tree_case(n.to_u32(),generated_edges(n.to_u32(),seed),order)?
 }
+
+@timeout(ms: 900000)
+test "tree query all four-node directed graphs under every order" {
+    let orders = permutations(4)
+    for weighted in [false,true] {
+        for mask in 0..4096u64 {
+            let raw = mask_edges(4,mask,weighted)
+            for order in orders { tree_case(4,raw,order)? }
+        }
+    }
+}

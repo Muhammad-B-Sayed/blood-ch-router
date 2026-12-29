@@ -1,6 +1,6 @@
 # Native directed routing with an elimination tree
 
-This experiment uses the same directed graph and cost units as the [original comparisons](MEASUREMENTS.md). It adds a second native router. The deployed browser kernel and the original CH01 reader keep their existing algorithm and format.
+See [timings, memory and the raw samples](TREE_RESULTS.md). This experiment uses the same directed graph and cost units as the [original comparisons](MEASUREMENTS.md). It adds a second native router. The deployed browser kernel and the original CH01 reader keep their existing algorithm and format.
 
 ## Building the index
 
@@ -24,7 +24,11 @@ Distances and shortcuts use unsigned 64-bit arithmetic. The [short label impleme
 
 In this case a single unsigned word stores the 32-bit cost, 22-bit incoming edge position and 10-bit predecessor depth. The three fields cannot overlap. An unsigned minimum chooses the cheaper path. For ties, edge positions increase with the processed rank, so it picks the same first predecessor as the wide search. Other inputs take the general 64-bit path, including an original edge weighing exactly 4,294,967,295. Both modes return the same external units.
 
-Full queries expand the winning parent chains into caller-owned node and original edge buffers. The decoder processes the first child immediately and stacks the second. Each chain step must strictly increase depth in reverse. The limits on stack, visits and output follow from a positive-weight shortest path having at most one visit per vertex. The caller makes one scratch allocation per active query slot. The native test wrapper enforces zero heap allocations inside a query.
+Full queries expand the winning parent chains into caller-owned node and original edge buffers. The decoder processes the first child immediately and stacks the second. Each chain step must strictly increase depth in reverse. The limits on stack, visits and output follow from a positive-weight shortest path having at most one visit per vertex. The caller prepares one set of scratch buffers per active query slot. The native test wrapper enforces zero heap allocations inside a query.
+
+## Using the native library
+
+Pass the canonical graph, the external IDs in ascending rank order and the maximum structural edge count to `ch_query.build_tree`. Keep the resulting index alive and prepare `ch_query.TreeScratch.new(index)` once per concurrent caller. Call `ch_query.query_tree(index, mut scratch, source, target, false)` for a full path. Read `scratch.nodes()` and `scratch.edges()` before the next query. Use `true` for distance only. Unreachable trips return `graph_csr.INF_DIST` with empty slices. Invalid endpoints fail and clear the published path.
 
 ## Reproduction
 
@@ -39,6 +43,8 @@ git commit -m "Freeze the native tree comparison"
 ./tools/tree final
 ./tools/tree audit
 ```
+
+To verify the published samples without rebuilding any engine, use `ROUTER_RESULTS=bench/v2-results/release ./tools/tree audit`. To regenerate the separate order timings, run `python3 tools/tree_order.py` in an exclusive benchmark reservation with the new output directory still selected. This comparison pins the original rival executable hashes. A different compiler or a fresh linker build ID can require a new baseline and qualification.
 
 The driver checks both debug and optimized builds on the same inputs, compares complete index fingerprints, validates every materialized path against the original graph and compares distance digests to independent reference costs. The release freeze binds the checked binaries, sources, inputs, orders and rival versions. The timing pass refuses to run if they change.
 

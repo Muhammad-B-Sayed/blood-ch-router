@@ -1,0 +1,16 @@
+{
+  "driver": "7f2333ba66fcde7f53546661d3b154f4566722a644faf3a0973d57c5d9437a4c",
+  "manifest": "bc0803010ee9a6aebfffaa202483c8743bd0e660212b62e513019a9b4625322c",
+  "regions": {
+    "BAY": {
+      "inertialNs": 4273842794,
+      "reorderNs": 192474351,
+      "totalNs": 4466317145
+    },
+    "NY": {
+      "inertialNs": 4436155753,
+      "reorderNs": 174249875,
+      "totalNs": 4610405628
+    }
+  }
+}

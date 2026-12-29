@@ -16,7 +16,23 @@ Extract `build/route-atlas.zip` and open `map.html` in Chromium. Select `ch_kern
 
 ## How fast is a trip?
 
-Among CH and CCH engines, RoutingKit CH returned full routes fastest on both maps. KIT directed perfect led the distance-only engines that passed the one-way checks. Its symmetric-only counterpart was slightly faster on New York. The compact Blood router trailed RoutingKit CH in all four columns.
+The new native Blood CCH returned the fastest median distances and full routes in our five-engine comparison on the New York and Bay Area DIMACS graphs. Full routes took **8.355 microseconds in New York** and **7.124 microseconds in the Bay Area**. That was 47% and 42% less time than RoutingKit CH, the next fastest full-route engine.
+
+Median microseconds per query on one AMD Ryzen 9 8945HS core. Each region used the same 10,000 pairs across engines. Lower is faster.
+
+| Native engine | NY distance | NY path | BAY distance | BAY path |
+|---|---:|---:|---:|---:|
+| Blood CCH | 4.328 | 8.355 | 3.236 | 7.124 |
+| RoutingKit CH | 10.279 | 15.629 | 7.013 | 12.363 |
+| Rust KIT directed perfect | 7.875 | 16.891 | 4.719 | 13.976 |
+| Rust KIT perfect, symmetric only | 7.774 | 16.961 | 4.839 | 14.167 |
+| Blood CH, four-way heap | 18.975 | 33.052 | 11.462 | 27.792 |
+
+The [tree search](docs/TREE.md) uses an order prepared by RoutingKit and KIT. Its index uses more space than RoutingKit CH. The browser still uses the compact CH01 engine. See the [verified results](docs/TREE_RESULTS.md) for setup time, memory, shorter trips and raw samples. These figures cover local native queries on prepared graphs.
+
+### Earlier comparison
+
+The original comparison below used a broader set of engines and a separate timing run. It predates the native Blood CCH.
 
 The [four-way heap build](bench/candidates.py) won the native Blood tuning trial. The default library and the offline WebAssembly module still use the binary heap. A separate native option, hub labels, uses much more storage and had the fastest median full routes in this experiment.
 

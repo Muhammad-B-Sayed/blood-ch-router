@@ -129,7 +129,7 @@ def trial(name):
     run.mkdir(exist_ok=False)
     frozen = load(FROZEN)
     checked = load(WORK / "checks.json")
-    require(set(checked) == {"tiny", "directed", "NY", "BAY"}, "incomplete qualification")
+    require(set(checked) == {"tiny", "directed", *REGIONS, *OSM}, "incomplete qualification")
     require(
         all(record["binary"] == digest(PROGRAM) for record in checked.values()), "unchecked build"
     )

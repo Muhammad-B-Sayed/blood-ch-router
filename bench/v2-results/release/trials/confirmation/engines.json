@@ -1,0 +1,122 @@
+{
+  "BAY": {
+    "A": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 104716,
+        "VmRSS": 104716
+      },
+      "first": {
+        "distance": 31299,
+        "path": 53310
+      },
+      "ns": {
+        "load": 139869805
+      },
+      "residentKiB": {
+        "VmHWM": 104716,
+        "VmRSS": 104716
+      },
+      "snapshotBytes": 63458808
+    },
+    "B": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 104808,
+        "VmRSS": 104808
+      },
+      "first": {
+        "distance": 30106,
+        "path": 53089
+      },
+      "ns": {
+        "load": 139451362
+      },
+      "residentKiB": {
+        "VmHWM": 104808,
+        "VmRSS": 104808
+      },
+      "snapshotBytes": 63458808
+    },
+    "C": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 177508,
+        "VmRSS": 123244
+      },
+      "first": {
+        "distance": 13005,
+        "path": 24306
+      },
+      "ns": {
+        "build": 191725575,
+        "serialize": 20755168
+      },
+      "residentKiB": {
+        "VmHWM": 177508,
+        "VmRSS": 123244
+      },
+      "snapshotBytes": 38833888
+    }
+  },
+  "NY": {
+    "A": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 101936,
+        "VmRSS": 101936
+      },
+      "first": {
+        "distance": 62116,
+        "path": 54101
+      },
+      "ns": {
+        "load": 146711323
+      },
+      "residentKiB": {
+        "VmHWM": 101936,
+        "VmRSS": 101936
+      },
+      "snapshotBytes": 65903744
+    },
+    "B": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 102000,
+        "VmRSS": 102000
+      },
+      "first": {
+        "distance": 61425,
+        "path": 54021
+      },
+      "ns": {
+        "load": 149512376
+      },
+      "residentKiB": {
+        "VmHWM": 102000,
+        "VmRSS": 102000
+      },
+      "snapshotBytes": 65903744
+    },
+    "C": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 196448,
+        "VmRSS": 163080
+      },
+      "first": {
+        "distance": 20118,
+        "path": 32211
+      },
+      "ns": {
+        "build": 243935340,
+        "serialize": 21399144
+      },
+      "residentKiB": {
+        "VmHWM": 196448,
+        "VmRSS": 163080
+      },
+      "snapshotBytes": 40504688
+    }
+  }
+}

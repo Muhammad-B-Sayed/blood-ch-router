@@ -1,15 +1,20 @@
 """Render result tables from verified raw passes. Run inside one Blood slot."""
 
 from pathlib import Path
-import statistics
+import hashlib
+import json
+from collections import defaultdict
 import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
 from audit import replay_region, report, verify_trials, verify_inputs
-from freeze import MODES, REGION_NAMES, REGIONS, ROOT, load, require
+from freeze import MODES, REGION_NAMES, ROOT, load, require
 from measure import summary
-from tune import TRIALS
+from tune import TRIALS, evaluate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests/packed"))
+from pairs import take_pairs
 
 
 def table(head, rows):
@@ -79,24 +84,38 @@ def region_results(frozen, region):
                 for r in results
                 if r["kind"] == kind and r["category"] == group
             }
-            names = [name for name in frozen[group] if (name, "final") in rows]
-            print(f"### {label}, {kind}\n")
-            table(
-                ["Engine", "Median", "Mean", "p95", "p99", "Batch mean", "Median range", "Passes"],
-                timings(rows, names),
-            )
-            table(
-                [
-                    "Engine",
-                    "64 median",
-                    "64 p95",
-                    "4,096 median",
-                    "4,096 p95",
-                    "65,536 median",
-                    "65,536 p95",
-                ],
-                buckets(rows, names),
-            )
+            available = [name for name in frozen[group] if (name, "final") in rows]
+            for hubs in (False, True):
+                names = [n for n in available if (n in {"hub", "faster-hub"}) == hubs]
+                if not names:
+                    continue
+                title = "Optional hub labels" if hubs else "CH and CCH, " + label.lower()
+                print(f"### {title}, {kind}\n")
+                table(
+                    [
+                        "Engine",
+                        "Median",
+                        "Mean",
+                        "p95",
+                        "p99",
+                        "Batch mean",
+                        "Median range",
+                        "Passes",
+                    ],
+                    timings(rows, names),
+                )
+                table(
+                    [
+                        "Engine",
+                        "64 median",
+                        "64 p95",
+                        "4,096 median",
+                        "4,096 p95",
+                        "65,536 median",
+                        "65,536 p95",
+                    ],
+                    buckets(rows, names),
+                )
     print("### Preparation and first calls\n")
     engines = load(ROOT / "final" / region / "engines.json")
     table(
@@ -118,9 +137,28 @@ def region_results(frozen, region):
         f"Blood CH preparation took {seconds(reference['buildNs'])} seconds. "
         f"Packing took {seconds(reference['packNs'])} seconds.\n"
     )
-    data = (REGIONS / region / "final.bin").read_bytes()[: 128 * 8]
-    sources = len({s for s, _ in struct.iter_unpack("<II", data)})
+    order = sorted(engines[e]["ns"]["order"] for e in ["rk-cch", "rk-perfect"])
+    print(
+        f"KIT reads a precomputed RoutingKit order. Its order-input time excludes computing it. "
+        f"RoutingKit spent {seconds(order[0])} to {seconds(order[1])} seconds on that step here. "
+        f"Shared-order rows also use a prepared permutation. The hub build adds to the "
+        f"{seconds(reference['buildNs'] + reference['packNs'])} seconds for Blood contraction and packing.\n"
+    )
+    # Reconstruct the sample from the published generator in a clean checkout.
+    used = set()
+    for label, count in (("warm", 1024), ("tune", 2048), ("final", 10000)):
+        pairs = take_pairs({"NY": 264346, "BAY": 321270}[region], region, label, count, used)
+        data = b"".join(struct.pack("<II", u, v) for u, v in pairs)
+        require(
+            hashlib.sha256(data).hexdigest() == frozen["regions"][region]["files"][label + ".bin"],
+            "reference pair order differs",
+        )
+    sources = len({u for u, _ in pairs[:128]})
     print(f"### Reference sample of 128 trips from {sources} distinct sources\n")
+    print(
+        f"The reference clock measured {reference['clockNs']} ns. The packed CH here uses "
+        "the original binary heap. It is a separate sample from the four-way trial.\n"
+    )
     rows = []
     for j, name in enumerate(
         ["Target-terminating Dijkstra", "Packed CH baseline", "Full-row pkg/graph"], 1
@@ -128,6 +166,27 @@ def region_results(frozen, region):
         stats = summary([r[j] for r in reference["rows"]])
         rows.append([name, us(stats["median"]), us(stats["p95"])])
     table(["Engine", "Median µs", "p95 µs"], rows)
+
+
+def trial_rows(tag, columns):
+    # cells.json contains the worst gain for the rejection rule but keeps
+    # the first attempt's win count. Pair each statistic with its own attempt.
+    attempts = defaultdict(lambda: defaultdict(dict))
+    with (ROOT / "trials" / tag / "passes.jsonl").open() as f:
+        for line in f:
+            row = json.loads(line)
+            key = (row["region"] + "-" + row["kind"], row["attempt"])
+            attempts[key][row["repeat"]][row["label"]] = row["median"]
+    for attempt in sorted({i for _, i in attempts}):
+        values = []
+        for column in columns:
+            if (column, attempt) not in attempts:
+                values.append("n/a")
+                continue
+            samples = attempts[column, attempt]
+            stats = evaluate([samples[i] for i in range(9)])
+            values.append(f"{stats['gain']:.2f}% / {stats['wins']}")
+        yield [tag + (" repeat" if attempt else ""), *values]
 
 
 def main():
@@ -150,6 +209,12 @@ def main():
         "symmetric graphs. Rodeapps returns nodes alone. See the [method](BENCHMARK.md), "
         "[engine names](RIVALS.md), [Rust build notes](RUST_BENCH.md) and [samples](../bench/results/).\n"
     )
+    print(
+        "Some late passes took longer, especially the NY full routes grouped by rank and the "
+        "BAY common-order routes. All passes remain in the aggregates. The median range shows "
+        "the spread on the 10,000-trip set. "
+        "The [interrupted run](../bench/results/interrupted) contributes no samples.\n"
+    )
     print("## Tuning\n")
     print(
         "Each cell shows the median paired saving in percent and the number of wins out of nine. "
@@ -160,10 +225,7 @@ def main():
     for tag in (*TRIALS, "confirmation"):
         if tag == "confirmation" and not load(ROOT / "selection.json")["accepted"]:
             continue
-        cells = load(ROOT / "trials" / tag / "cells.json")
-        rows.append(
-            [tag, *[f"{cells[key]['gain']:.2f}% / {cells[key]['wins']}" for key in columns]]
-        )
+        rows.extend(trial_rows(tag, columns))
     table(["Change", *columns], rows)
     for region in REGION_NAMES:
         region_results(frozen, region)

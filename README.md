@@ -17,7 +17,11 @@ The map shows the cost in the source data's units. It cannot give an arrival tim
 
 ## How fast is a trip?
 
-For full routes, the optional native hub index had the lowest median time among the tested engines on both maps. It precomputes two lists of reachable hubs per vertex and stores expanded shortcuts. The extra storage matters. The New York snapshot takes 828 MB, compared with 66 MB for the packed index. Rust `faster_paths` with hub labels won the distance-only comparison. The packed Blood router trailed RoutingKit CH in all four columns.
+Among CH and CCH engines, RoutingKit CH returned full routes fastest on both maps. KIT directed perfect led the distance-only engines that passed the one-way checks. Its symmetric-only counterpart was slightly faster on New York. The compact Blood router trailed RoutingKit CH in all four columns.
+
+The [four-way heap build](bench/candidates.py) won the native Blood tuning trial. The default library and the offline WebAssembly module still use the binary heap. A separate native option, hub labels, uses much more storage and had the fastest median full routes in this experiment.
+
+### CH and CCH
 
 Median microseconds per query on one AMD Ryzen 9 8945HS core, using the same 10,000 distinct trips per region. Lower is faster. A path includes the original nodes. Blood also returns original edge IDs.
 
@@ -35,8 +39,17 @@ Median microseconds per query on one AMD Ryzen 9 8945HS core, using the same 10,
 | Rust KIT CCH | 10.960 | 21.481 | 7.133 | 17.903 |
 | Rust KIT perfect, symmetric only | 7.834 | 16.921 | 5.310 | 14.787 |
 | Rust KIT directed perfect | 8.045 | 16.892 | 5.230 | 14.688 |
+
+### Optional hub labels
+
+Both engines precompute lists of reachable hubs for every vertex. Blood also pre-expands shortcuts. Blood won for full routes, while Rust won for distance alone. The New York and Bay Area snapshots were 828 and 711 MB for Blood, or 695 and 620 MB for Rust. Peak process memory during setup and queries was 869 and 757 MiB for Blood, or 1,923 and 1,736 MiB for Rust.
+
+| Engine | NY distance | NY path | BAY distance | BAY path |
+|---|---:|---:|---:|---:|
 | Blood native hub labels | 0.752 | 3.076 | 0.671 | 3.066 |
 | Rust faster_paths hub labels | 0.692 | 10.790 | 0.642 | 12.564 |
+
+### What the results cover
 
 The real graphs happen to have an equal-cost reverse for every arc. A separate synthetic graph tests one-way streets and unreachable pairs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
 

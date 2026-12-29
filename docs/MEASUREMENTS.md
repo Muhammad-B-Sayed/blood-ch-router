@@ -8,6 +8,8 @@ All query times are microseconds unless marked otherwise. Each statistic is the 
 
 The two hub rows use additional per-vertex indexes. The KIT perfect row applies only to symmetric graphs. Rodeapps returns nodes alone. See the [method](BENCHMARK.md), [engine names](RIVALS.md), [Rust build notes](RUST_BENCH.md) and [samples](../bench/results/).
 
+Some late passes took longer, especially the NY full routes grouped by rank and the BAY common-order routes. All passes remain in the aggregates. The median range shows the spread on the 10,000-trip set. The [interrupted run](../bench/results/interrupted) contributes no samples.
+
 ## Tuning
 
 Each cell shows the median paired saving in percent and the number of wins out of nine. Negative values mean the candidate took longer. See the raw passes for repeated borderline losses.
@@ -16,13 +18,14 @@ Each cell shows the median paired saving in percent and the number of wins out o
 |---|---:|---:|---:|---:|
 | off | -25.25% / 0 | -12.84% / 0 | -17.14% / 0 | -7.17% / 0 |
 | four | 4.79% / 8 | 1.14% / 6 | 4.26% / 8 | 3.24% / 8 |
-| split | -2.43% / 3 | 0.03% / 5 | -3.64% / 0 | -10.14% / 1 |
+| split | -2.38% / 3 | 0.03% / 5 | -3.09% / 0 | -2.20% / 1 |
+| split repeat | -2.43% / 0 | n/a | -3.64% / 2 | -10.14% / 2 |
 | lean | -1.09% / 4 | -1.74% / 4 | -0.65% / 4 | -0.64% / 4 |
 | confirmation | 2.74% / 8 | 4.83% / 8 | 5.06% / 8 | 4.64% / 7 |
 
 ## NY
 
-### Per-engine order, distance
+### CH and CCH, per-engine order, distance
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -36,8 +39,6 @@ Each cell shows the median paired saving in percent and the number of wins out o
 | kit | 10.960 | 11.457 | 18.574 | 21.881 | 11.516 | 10.760 to 12.744 | 24 |
 | kit-perfect | 7.834 | 8.052 | 12.233 | 14.548 | 8.063 | 7.644 to 9.307 | 24 |
 | kit-directed | 8.045 | 8.312 | 12.674 | 15.078 | 8.249 | 7.845 to 8.977 | 24 |
-| hub | 0.752 | 0.781 | 1.052 | 1.262 | 0.769 | 0.742 to 0.822 | 24 |
-| faster-hub | 0.692 | 0.709 | 0.892 | 1.022 | 0.694 | 0.681 to 0.731 | 24 |
 
 | Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -51,10 +52,20 @@ Each cell shows the median paired saving in percent and the number of wins out o
 | kit | 2.104 | 5.451 | 7.264 | 15.849 | 12.423 | 19.998 |
 | kit-perfect | 2.014 | 4.388 | 5.530 | 10.199 | 8.576 | 13.545 |
 | kit-directed | 2.044 | 4.399 | 5.521 | 10.269 | 8.636 | 13.465 |
+
+### Optional hub labels, distance
+
+| Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hub | 0.752 | 0.781 | 1.052 | 1.262 | 0.769 | 0.742 to 0.822 | 24 |
+| faster-hub | 0.692 | 0.709 | 0.892 | 1.022 | 0.694 | 0.681 to 0.731 | 24 |
+
+| Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
+|---|---:|---:|---:|---:|---:|---:|
 | hub | 0.742 | 1.002 | 0.861 | 1.182 | 0.942 | 1.233 |
 | faster-hub | 0.622 | 0.852 | 0.651 | 0.902 | 0.632 | 0.862 |
 
-### Per-engine order, path
+### CH and CCH, per-engine order, path
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -70,8 +81,6 @@ Each cell shows the median paired saving in percent and the number of wins out o
 | kit | 21.481 | 21.752 | 30.808 | 36.248 | 21.513 | 20.829 to 24.416 | 28 |
 | kit-perfect | 16.921 | 17.025 | 23.744 | 27.922 | 16.965 | 16.361 to 22.963 | 28 |
 | kit-directed | 16.892 | 17.100 | 24.085 | 28.574 | 17.129 | 16.551 to 21.971 | 28 |
-| hub | 3.076 | 3.156 | 4.077 | 5.861 | 3.045 | 3.025 to 4.409 | 28 |
-| faster-hub | 10.790 | 11.157 | 18.124 | 22.051 | 11.243 | 10.620 to 15.669 | 28 |
 
 | Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -87,10 +96,20 @@ Each cell shows the median paired saving in percent and the number of wins out o
 | kit | 2.976 | 6.993 | 11.622 | 20.268 | 21.891 | 31.790 |
 | kit-perfect | 2.825 | 5.651 | 9.017 | 14.507 | 16.010 | 22.863 |
 | kit-directed | 2.936 | 5.881 | 9.158 | 14.508 | 16.161 | 23.033 |
+
+### Optional hub labels, path
+
+| Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hub | 3.076 | 3.156 | 4.077 | 5.861 | 3.045 | 3.025 to 4.409 | 28 |
+| faster-hub | 10.790 | 11.157 | 18.124 | 22.051 | 11.243 | 10.620 to 15.669 | 28 |
+
+| Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
+|---|---:|---:|---:|---:|---:|---:|
 | hub | 1.383 | 2.184 | 2.514 | 4.058 | 3.466 | 5.721 |
 | faster-hub | 1.533 | 2.294 | 4.558 | 8.556 | 8.787 | 13.615 |
 
-### Common CCH order, distance
+### CH and CCH, common cch order, distance
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -110,7 +129,7 @@ Each cell shows the median paired saving in percent and the number of wins out o
 | kit-perfect | 2.003 | 4.288 | 5.550 | 10.340 | 8.577 | 13.686 |
 | kit-directed | 2.014 | 4.659 | 5.501 | 10.430 | 8.626 | 13.526 |
 
-### Common CCH order, path
+### CH and CCH, common cch order, path
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -159,7 +178,11 @@ The Wasm layout call took 37 ns on average.
 
 Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 
+KIT reads a precomputed RoutingKit order. Its order-input time excludes computing it. RoutingKit spent 4.8696 to 5.4183 seconds on that step here. Shared-order rows also use a prepared permutation. The hub build adds to the 20.5206 seconds for Blood contraction and packing.
+
 ### Reference sample of 128 trips from 128 distinct sources
+
+The reference clock measured 20 ns. The packed CH here uses the original binary heap. It is a separate sample from the four-way trial.
 
 | Engine | Median µs | p95 µs |
 |---|---:|---:|
@@ -169,7 +192,7 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 
 ## BAY
 
-### Per-engine order, distance
+### CH and CCH, per-engine order, distance
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -183,8 +206,6 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 | kit | 7.133 | 7.568 | 12.403 | 15.279 | 7.604 | 6.692 to 10.099 | 24 |
 | kit-perfect | 5.310 | 5.560 | 8.636 | 10.229 | 5.352 | 4.909 to 6.362 | 24 |
 | kit-directed | 5.230 | 5.514 | 8.496 | 10.239 | 5.608 | 4.819 to 6.322 | 24 |
-| hub | 0.671 | 0.694 | 0.972 | 1.132 | 0.656 | 0.631 to 1.052 | 24 |
-| faster-hub | 0.642 | 0.656 | 0.852 | 0.962 | 0.622 | 0.611 to 0.982 | 24 |
 
 | Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -198,10 +219,20 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 | kit | 1.883 | 4.589 | 5.440 | 10.781 | 7.985 | 11.692 |
 | kit-perfect | 1.914 | 3.727 | 4.248 | 8.045 | 5.551 | 8.125 |
 | kit-directed | 1.884 | 3.947 | 4.238 | 7.855 | 5.481 | 8.096 |
+
+### Optional hub labels, distance
+
+| Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hub | 0.671 | 0.694 | 0.972 | 1.132 | 0.656 | 0.631 to 1.052 | 24 |
+| faster-hub | 0.642 | 0.656 | 0.852 | 0.962 | 0.622 | 0.611 to 0.982 | 24 |
+
+| Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
+|---|---:|---:|---:|---:|---:|---:|
 | hub | 0.671 | 0.952 | 0.782 | 1.072 | 0.832 | 1.112 |
 | faster-hub | 0.612 | 0.851 | 0.631 | 0.901 | 0.612 | 0.872 |
 
-### Per-engine order, path
+### CH and CCH, per-engine order, path
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -217,8 +248,6 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 | kit | 17.903 | 18.139 | 26.319 | 30.727 | 17.891 | 16.951 to 20.438 | 28 |
 | kit-perfect | 14.787 | 15.129 | 22.061 | 25.668 | 15.122 | 14.116 to 17.823 | 28 |
 | kit-directed | 14.688 | 14.943 | 21.961 | 25.457 | 14.584 | 14.027 to 19.646 | 28 |
-| hub | 3.066 | 3.122 | 4.147 | 5.720 | 3.045 | 3.006 to 3.597 | 28 |
-| faster-hub | 12.564 | 13.030 | 21.520 | 26.369 | 13.164 | 12.033 to 16.080 | 28 |
 
 | Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -234,10 +263,20 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 | kit | 2.445 | 4.839 | 8.415 | 14.107 | 14.387 | 20.849 |
 | kit-perfect | 2.465 | 4.298 | 6.923 | 11.281 | 11.942 | 17.253 |
 | kit-directed | 2.465 | 4.348 | 7.023 | 11.341 | 11.812 | 17.072 |
+
+### Optional hub labels, path
+
+| Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hub | 3.066 | 3.122 | 4.147 | 5.720 | 3.045 | 3.006 to 3.597 | 28 |
+| faster-hub | 12.564 | 13.030 | 21.520 | 26.369 | 13.164 | 12.033 to 16.080 | 28 |
+
+| Engine | 64 median | 64 p95 | 4,096 median | 4,096 p95 | 65,536 median | 65,536 p95 |
+|---|---:|---:|---:|---:|---:|---:|
 | hub | 1.302 | 2.205 | 2.455 | 4.047 | 3.206 | 6.021 |
 | faster-hub | 1.522 | 2.444 | 4.339 | 7.945 | 8.947 | 14.086 |
 
-### Common CCH order, distance
+### CH and CCH, common cch order, distance
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -257,7 +296,7 @@ Blood CH preparation took 20.2260 seconds. Packing took 0.2945 seconds.
 | kit-perfect | 1.623 | 3.316 | 3.747 | 7.053 | 4.969 | 7.324 |
 | kit-directed | 1.633 | 3.386 | 3.747 | 7.004 | 5.009 | 7.374 |
 
-### Common CCH order, path
+### CH and CCH, common cch order, path
 
 | Engine | Median | Mean | p95 | p99 | Batch mean | Median range | Passes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -306,7 +345,11 @@ The Wasm layout call took 28 ns on average.
 
 Blood CH preparation took 9.2727 seconds. Packing took 0.2857 seconds.
 
+KIT reads a precomputed RoutingKit order. Its order-input time excludes computing it. RoutingKit spent 4.4615 to 4.7954 seconds on that step here. Shared-order rows also use a prepared permutation. The hub build adds to the 9.5584 seconds for Blood contraction and packing.
+
 ### Reference sample of 128 trips from 128 distinct sources
+
+The reference clock measured 20 ns. The packed CH here uses the original binary heap. It is a separate sample from the four-way trial.
 
 | Engine | Median µs | p95 µs |
 |---|---:|---:|

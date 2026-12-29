@@ -1,0 +1,250 @@
+namespace ch_query
+
+// All topology and triangle work stays in the native builder. A structural
+// edge represents two distinct directions even when their weights coincide.
+priv const TREE_LEAF: u32 = 2147483648
+priv const TREE_NONE: u32 = std.u32.MAX
+priv const TREE_INF: u64 = std.u64.MAX
+
+@derive(Copy)
+priv struct PairCode {
+    first: u32 = TREE_NONE
+    second: u32 = TREE_NONE
+}
+
+@derive(Copy)
+priv struct Metric {
+    weight: u64 = TREE_INF
+    code: PairCode = PairCode {}
+    pruned: bool = false
+}
+
+priv struct Completion {
+    rank: Vec<u32>
+    start: Vec<u32>
+    head: Vec<u32>
+    up: Vec<Metric>
+    down: Vec<Metric>
+}
+
+priv fn completion(g: graph_csr.CsrGraph, order: [u32], limit: u64) -> Completion fails { Error } {
+    let n = g.node_count().to_u64()
+    if n >= TREE_LEAF.to_u64() || g.edges().len() >= TREE_LEAF.to_u64() { fail .Capacity }
+    if order.len() != n { fail .BadIndex }
+    let rank = Vec.filled<u32>(n,TREE_NONE)
+    for i in 0..n {
+        let node = order[i].to_u64()
+        if node >= n || rank[node] != TREE_NONE { fail .BadIndex }
+        rank[node] = i.to_u32()
+    }
+    let start = Vec.with_capacity<u32>(n+1)
+    let head: Vec<u32> = []
+    let up: Vec<Metric> = []
+    let down: Vec<Metric> = []
+    let first = Vec.filled<u32>(n,TREE_NONE)
+    let next = Vec.filled<u32>(n,TREE_NONE)
+    let mark = Vec.filled<u32>(n,TREE_NONE)
+    let fw = Vec.filled<u32>(n,TREE_NONE)
+    let bw = Vec.filled<u32>(n,TREE_NONE)
+    let row: Vec<u32> = []
+    start.push(0)
+    for i in 0..n {
+        row.clear()
+        let u = i.to_u32()
+        for id in g.outgoing(order[i]) {
+            let v = rank[g.edges()[id.to_u64()].to.to_u64()]
+            if v <= u { continue }
+            fw[v.to_u64()] = id
+            mark[v.to_u64()] = u
+            row.push(v)
+        }
+        for id in g.incoming(order[i]) {
+            let v = rank[g.edges()[id.to_u64()].from.to_u64()]
+            if v <= u { continue }
+            bw[v.to_u64()] = id
+            if mark[v.to_u64()] != u {
+                mark[v.to_u64()] = u
+                row.push(v)
+            }
+        }
+        // Eliminating a child makes its higher neighbors a clique. Passing
+        // the remaining neighbors to its lowest higher neighbor suffices:
+        // that row will pass them on again before the next one is removed.
+        let child = first[i]
+        while child != TREE_NONE {
+            let j = child.to_u64()
+            for k in (start[j].to_u64()+1)..start[j+1].to_u64() {
+                let v = head[k]
+                if mark[v.to_u64()] != u {
+                    mark[v.to_u64()] = u
+                    row.push(v)
+                }
+            }
+            child = next[j]
+        }
+        if head.len()+row.len() > limit || head.len()+row.len() >= 1073741824 { fail .Capacity }
+        row.sort_unstable_by { x,y => x.cmp(y) }
+        if row.len() != 0 {
+            let parent = row[0].to_u64()
+            next[i] = first[parent]
+            first[parent] = u
+        }
+        for v in row {
+            let j = v.to_u64()
+            head.push(v)
+            up.push(direct_metric(g,fw[j]))
+            down.push(direct_metric(g,bw[j]))
+            fw[j] = TREE_NONE
+            bw[j] = TREE_NONE
+        }
+        start.push(head.len().to_u32())
+    }
+    Completion { rank: move rank, start: move start, head: move head, up: move up, down: move down }
+}
+
+priv fn direct_metric(g: graph_csr.CsrGraph, id: u32) -> Metric {
+    if id == TREE_NONE { return Metric {} }
+    let edge = g.edges()[id.to_u64()]
+    Metric { weight: edge.weight.to_u64(), code: PairCode { first: TREE_LEAF | id, second: edge.to } }
+}
+
+priv fn improve(mut item: Metric, a: u64, b: u64, first: u32, second: u32) {
+    let d = graph_csr.add_distance(a,b)
+    if d < item.weight {
+        item.weight = d
+        item.code = PairCode { first,second }
+    }
+}
+
+priv fn prune(mut item: Metric, a: u64, b: u64) {
+    let d = graph_csr.add_distance(a,b)
+    if d < item.weight {
+        item.weight = d
+        item.pruned = true
+    }
+}
+
+// Visit z < x < y. In ascending order, z contributes the two paths through
+// a lower vertex. In descending order all distances between higher neighbors
+// are exact. A strict improvement then proves a bypass in that direction.
+// A surviving shortest arc cannot depend on a strictly dominated child.
+priv fn triangles(mut c: Completion, perfect: bool) fails { Error } {
+    let n = c.rank.len()
+    for k in 0..n {
+        let z = if perfect { n-1-k } else { k }
+        let end = c.start[z+1].to_u64()
+        for a in c.start[z].to_u64()..end {
+            let x = c.head[a].to_u64()
+            let j = c.start[x].to_u64()
+            let stop = c.start[x+1].to_u64()
+            for b in (a+1)..end {
+                let y = c.head[b]
+                while j < stop && c.head[j] < y { j += 1 }
+                if j == stop || c.head[j] != y { fail .BadIndex }
+                let ax = c.up[a].weight
+                let xa = c.down[a].weight
+                let ay = c.up[b].weight
+                let ya = c.down[b].weight
+                if perfect {
+                    let xy = c.up[j].weight
+                    let yx = c.down[j].weight
+                    prune(mut c.up[a],ay,yx)
+                    prune(mut c.down[a],xy,ya)
+                    prune(mut c.up[b],ax,xy)
+                    prune(mut c.down[b],yx,xa)
+                } else {
+                    improve(mut c.up[j],xa,ay,(2*a+1).to_u32(),(2*b).to_u32())
+                    improve(mut c.down[j],ya,ax,(2*b+1).to_u32(),(2*a).to_u32())
+                }
+                j += 1
+            }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct TreeRow {
+    parent: u32
+    depth: u32
+    begin: u32
+    middle: u32
+    end: u32
+    node: u32
+}
+
+@derive(Copy)
+priv struct TreeEdge {
+    depth: u32
+    weight: u32
+}
+
+/// Immutable directed hierarchy. Each hot edge addresses a depth in the
+/// unique ancestor chain. Original edge IDs and shortcut children stay cold.
+pub struct TreeIndex {
+    priv rank: Vec<u32>
+    priv rows: Vec<TreeRow>
+    priv edges: Vec<TreeEdge>
+    priv codes: Vec<PairCode>
+    priv wide: Vec<u64>
+    priv levels: u32
+}
+
+pub fn TreeIndex.node_count(h: TreeIndex) -> u32 { h.rank.len().to_u32() }
+pub fn TreeIndex.edge_count(h: TreeIndex) -> u64 { h.edges.len() }
+pub fn TreeIndex.height(h: TreeIndex) -> u32 { h.levels }
+
+priv fn tree_edge(mut h: TreeIndex, mut ids: [u32], id: u64, depth: u32, item: Metric) fails { Error } {
+    if item.pruned || item.weight == TREE_INF { return }
+    let code = item.code
+    if code.first < TREE_LEAF {
+        let a = ids[code.first.to_u64()]
+        let b = ids[code.second.to_u64()]
+        if a == TREE_NONE || b == TREE_NONE { fail .BadIndex }
+        code = PairCode { first:a, second:b }
+    }
+    ids[id] = h.edges.len().to_u32()
+    h.codes.push(code)
+    if item.weight > std.u32.MAX.to_u64() && h.wide.len() == 0 {
+        for e in h.edges { h.wide.push(e.weight.to_u64()) }
+    }
+    if h.wide.len() != 0 || item.weight > std.u32.MAX.to_u64() { h.wide.push(item.weight) }
+    let weight = if item.weight > std.u32.MAX.to_u64() { 0u32 } else { item.weight.to_u32() }
+    h.edges.push(TreeEdge { depth,weight })
+}
+
+/// The order lists original vertex IDs in increasing contraction rank.
+/// Bound structural fill before committing any row to the build workspace.
+pub fn build_tree(g: graph_csr.CsrGraph, order: [u32], limit: u64) -> TreeIndex fails { Error } {
+    let c = completion(g,order,limit)?
+    triangles(mut c,false)?
+    triangles(mut c,true)?
+    let n = order.len()
+    let depth = Vec.filled<u32>(n,0)
+    let levels = 0u32
+    for step in 0..n {
+        let i = n-1-step
+        if c.start[i] < c.start[i+1] {
+            let parent = c.head[c.start[i].to_u64()]
+            depth[i] = depth[parent.to_u64()]+1
+        }
+        if depth[i] >= levels { levels = depth[i]+1 }
+    }
+    let ids = Vec.filled<u32>(2*c.head.len(),TREE_NONE)
+    let h = TreeIndex { rank: c.rank.clone(), rows: Vec.with_capacity<TreeRow>(n),
+        edges: [], codes: [], wide: [], levels }
+    for i in 0..n {
+        let a = c.start[i].to_u64()
+        let b = c.start[i+1].to_u64()
+        let parent = if a < b { c.head[a] } else { TREE_NONE }
+        let begin = h.edges.len().to_u32()
+        for j in a..b {
+            tree_edge(mut h,mut ids,2*j,depth[c.head[j].to_u64()],c.up[j])?
+        }
+        let middle = h.edges.len().to_u32()
+        for j in a..b {
+            tree_edge(mut h,mut ids,2*j+1,depth[c.head[j].to_u64()],c.down[j])?
+        }
+        h.rows.push(TreeRow { parent,depth:depth[i],begin,middle,end:h.edges.len().to_u32(),node:order[i] })
+    }
+    move h
+}

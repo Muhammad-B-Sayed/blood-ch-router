@@ -74,6 +74,8 @@ def types(engine):
 
 
 def program(engine, profile):
+    if engine == "tree":
+        return ["build/v2/tree"]
     if engine == "hub":
         return ["build/hub"]
     if "split" in engine:

@@ -1,0 +1,198 @@
+namespace ch_query
+
+@derive(Copy)
+priv struct Step {
+    deeper: u32 = 0
+    edge: u32 = 0
+}
+
+priv struct Arm {
+    dist: Vec<u64>
+    via: Vec<Step>
+}
+
+priv fn tree_arm(levels: u64) -> Arm {
+    Arm { dist: Vec.filled<u64>(levels,TREE_INF), via: Vec.filled<Step>(levels,Step {}) }
+}
+
+pub struct TreeScratch {
+    priv left: Arm
+    priv right: Arm
+    priv stack: Vec<u32>
+    priv route: Vec<u32>
+    priv ids: Vec<u32>
+    priv length: u64 = 0
+}
+
+pub fn TreeScratch.new(h: TreeIndex) -> TreeScratch {
+    let n = h.rank.len()
+    let d = h.levels.to_u64()
+    TreeScratch { left:tree_arm(d), right:tree_arm(d), stack:Vec.filled<u32>(n,0),
+        route:Vec.filled<u32>(n,0), ids:Vec.filled<u32>(n,0) }
+}
+
+pub fn TreeScratch.nodes(s: TreeScratch) -> [u32] { s.route[0..s.length] }
+pub fn TreeScratch.edges(s: TreeScratch) -> [u32] {
+    let end = if s.length > 0 { s.length-1 } else { 0u64 }
+    s.ids[0..end]
+}
+
+// An upward edge always ends at an ancestor. Each arm therefore has at
+// most one vertex per depth. Reset a depth on consumption. No later row
+// can write that depth again, even for an unreachable or disconnected pair.
+priv fn scan_tree(h: TreeIndex, mut arm: Arm, depth: u32, from: u32, to: u32,
+    d: u64, path: bool) {
+    arm.dist[depth.to_u64()] = TREE_INF
+    for i in from.to_u64()..to.to_u64() {
+        let edge = h.edges[i]
+        let dest = edge.depth.to_u64()
+        let w = if edge.weight == 0 { h.wide[i] } else { edge.weight.to_u64() }
+        let sum = graph_csr.add_distance(d,w)
+        if sum < arm.dist[dest] {
+            arm.dist[dest] = sum
+            if path { arm.via[dest] = Step { deeper:depth, edge:i.to_u32() } }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct TreePeak {
+    cost: u64 = TREE_INF
+    depth: u32 = TREE_NONE
+    node: u32 = TREE_NONE
+}
+
+priv fn ascend(h: TreeIndex, mut left: Arm, mut right: Arm, a: u32, b: u32, path: bool) -> TreePeak {
+    let u = a
+    let v = b
+    left.dist[h.rows[u.to_u64()].depth.to_u64()] = 0
+    right.dist[h.rows[v.to_u64()].depth.to_u64()] = 0
+    while u != v {
+        if u < v {
+            let r = h.rows[u.to_u64()]
+            let d = left.dist[r.depth.to_u64()]
+            if d != TREE_INF { scan_tree(h,mut left,r.depth,r.begin,r.middle,d,path) }
+            u = r.parent
+        } else {
+            let r = h.rows[v.to_u64()]
+            let d = right.dist[r.depth.to_u64()]
+            if d != TREE_INF { scan_tree(h,mut right,r.depth,r.middle,r.end,d,path) }
+            v = r.parent
+        }
+    }
+    let peak = TreePeak {}
+    while u != TREE_NONE {
+        let r = h.rows[u.to_u64()]
+        let k = r.depth.to_u64()
+        let x = left.dist[k]
+        let y = right.dist[k]
+        let sum = graph_csr.add_distance(x,y)
+        if sum < peak.cost || (sum == peak.cost && sum != TREE_INF && r.node < peak.node) {
+            peak = TreePeak { cost:sum, depth:r.depth, node:r.node }
+        }
+        if x < peak.cost { scan_tree(h,mut left,r.depth,r.begin,r.middle,x,path) }
+        else { left.dist[k] = TREE_INF }
+        if y < peak.cost { scan_tree(h,mut right,r.depth,r.middle,r.end,y,path) }
+        else { right.dist[k] = TREE_INF }
+        u = r.parent
+    }
+    peak
+}
+
+// Expand the first child immediately, stacking only the second. A path
+// with k original links contains strictly fewer than 2k codes.
+priv fn emit_tree(h: TreeIndex, mut s: TreeScratch, pending: u64, mut size: u64, mut visits: u64) fails { Error } {
+    let count = pending
+    while count != 0 {
+        count -= 1
+        let id = s.stack[count]
+        loop {
+            if visits == 0 { fail .VisitLimit }
+            visits -= 1
+            let code = h.codes[id.to_u64()]
+            if code.first >= TREE_LEAF {
+                if size >= h.rank.len() { fail .NodeLimit }
+                s.ids[size-1] = code.first-TREE_LEAF
+                s.route[size] = code.second
+                size += 1
+                break
+            }
+            if count >= s.stack.len() { fail .StackLimit }
+            s.stack[count] = code.second
+            count += 1
+            id = code.first
+        }
+    }
+}
+
+pub fn query_tree(h: TreeIndex, mut s: TreeScratch, src: u32, dst: u32, distance_only: bool) -> Answer fails { Error } {
+    s.length = 0
+    let n = h.rank.len()
+    if src.to_u64() >= n || dst.to_u64() >= n { fail .InvalidNode }
+    if s.left.dist.len() < h.levels.to_u64() || (!distance_only && s.route.len() < n) { fail .Capacity }
+    let a = h.rank[src.to_u64()]
+    let b = h.rank[dst.to_u64()]
+    let peak = ascend(h,mut s.left,mut s.right,a,b,!distance_only)
+    if distance_only || peak.cost == TREE_INF {
+        return Answer { distance:peak.cost,meeting:peak.node,node_count:0,edge_count:0 }
+    }
+    let from = h.rows[a.to_u64()].depth
+    let to = h.rows[b.to_u64()].depth
+    let depth = peak.depth
+    let count: u64 = 0
+    while depth != from {
+        let part = s.left.via[depth.to_u64()]
+        if part.deeper <= depth || part.deeper > from { fail .ChainLimit }
+        s.stack[count] = part.edge
+        count += 1
+        depth = part.deeper
+    }
+    let visits = 2*n
+    let size: u64 = 1
+    s.route[0] = src
+    emit_tree(h,mut s,count,mut size,mut visits)?
+    depth = peak.depth
+    while depth != to {
+        let part = s.right.via[depth.to_u64()]
+        if part.deeper <= depth || part.deeper > to { fail .ChainLimit }
+        s.stack[0] = part.edge
+        emit_tree(h,mut s,1,mut size,mut visits)?
+        depth = part.deeper
+    }
+    if s.route[size-1] != dst { fail .BadIndex }
+    s.length = size
+    Answer { distance:peak.cost,meeting:peak.node,node_count:size.to_u32(),edge_count:(size-1).to_u32() }
+}
+
+pub fn TreeIndex.snapshot_chunk(h: TreeIndex, mut data: Vec<u8>, cursor: u64) -> u64 {
+    data.clear()
+    if cursor == 0 {
+        data.push_u32_le(h.node_count())
+        data.push_u32_le(h.edges.len().to_u32())
+        data.push_u32_le(h.wide.len().to_u32())
+        data.push_u32_le(h.levels)
+    }
+    let n = h.rows.len()
+    let total = n+h.edges.len()
+    let end = std.num.min(cursor+8192,total)
+    for i in cursor..end {
+        if i < n {
+            let r = h.rows[i]
+            data.push_u32_le(h.rank[i])
+            data.push_u32_le(r.parent)
+            data.push_u32_le(r.depth)
+            data.push_u32_le(r.begin)
+            data.push_u32_le(r.middle)
+            data.push_u32_le(r.end)
+            data.push_u32_le(r.node)
+        } else {
+            let j = i-n
+            data.push_u32_le(h.edges[j].depth)
+            data.push_u32_le(h.edges[j].weight)
+            data.push_u32_le(h.codes[j].first)
+            data.push_u32_le(h.codes[j].second)
+            if h.wide.len() != 0 { data.push_u64_le(h.wide[j]) }
+        }
+    }
+    if end < total { end } else { 0u64 }
+}

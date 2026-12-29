@@ -7,8 +7,12 @@ gate="$(pwd)/../_coord/gate.py"
 reserve() {
   profile=$1
   shift
-  python3 "$gate" status
-  python3 "$gate" run --project blood-ch-router --profile "$profile" -- "$@"
+  if [ -f "$gate" ]; then
+    python3 "$gate" status
+    python3 "$gate" run --project blood-ch-router --profile "$profile" -- "$@"
+  else
+    "$@"
+  fi
 }
 run_regions() {
   for region in NY BAY; do

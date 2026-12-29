@@ -10,7 +10,7 @@ Toronto uses a [pinned road network](data/toronto/README.md) from © [OpenStreet
 
 ## Try the offline map
 
-With the pinned Blood toolchain and Node on the shared Linux host, run these commands from the project root.
+With Blood 0.0.25 and Node installed, run these commands from the project root.
 
 ```sh
 ./tools/verify_regions NY
@@ -81,13 +81,13 @@ The [native example](crates/cli/main.blood) uses a forced order so that the rout
 
 The packed query reads a target rank, an edge ID and a 64-bit weight together. It loads the shortcut records only when unpacking a path. Both query modes preserve external IDs and tied routes. See the [file format](docs/PACKED_PLAN.md) and [regional checks](docs/RESULTS.md#milestone-3-packed-routing).
 
-Run `./tools/verify_regions` to prepare and check New York, the Bay Area and a synthetic one-way New York variant. Use `./tools/verify_regions NY` for just New York. The tool retrieves [pinned inputs](docs/REGIONS.md) on first use, then works with the local copies. Generated files stay under `build/regions`. The native command `build/blood-ch-router prepare build/regions/NY` rebuilds the CH01 and CO01 files from normalized inputs. Run that command under the shared host coordinator.
+Run `./tools/verify_regions` to prepare and check New York, the Bay Area and a synthetic one-way New York variant. Use `./tools/verify_regions NY` for just New York. The tool retrieves [pinned inputs](docs/REGIONS.md) on first use, then works with the local copies. Generated files stay under `build/regions`. The native command `build/blood-ch-router prepare build/regions/NY` rebuilds the CH01 and CO01 files from normalized inputs.
 
 The DIMACS networks use integer travel-time scores without a reliable conversion to minutes. The two published graphs are symmetric and contain known gaps. Keep the synthetic one-way checks separate from comparisons on real networks.
 
 ## Running checks
 
-Run `./tools/verify` from a normal shell on the shared host. It checks load, obtains the coordinator's Blood slot, then checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node. The wrapper already uses the coordinator. Do not wrap it a second time.
+Run `./tools/verify` from the repository root. It checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node.
 
 For the full offline browser check, run `./tools/verify`, `./tools/verify_regions NY BAY directed TO` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
 
@@ -102,3 +102,17 @@ The evaluator freezes each group on first use. Generator version `directed-v3` s
 `ch_format.validate` checks an in-memory hierarchy once before use. It verifies ranks, row coverage, child references, costs and replacements. A structurally valid hierarchy can still lack a necessary shortcut. Compare route results against the original graph before trusting a builder.
 
 See [verification results](docs/RESULTS.md) for the measured coverage and limits of the M1 and M2 runs.
+
+## License
+
+Code in this repository is dual-licensed under either of:
+
+- [MIT License](LICENSE-MIT)
+- [Apache License, Version 2.0](LICENSE-APACHE)
+
+at your option.
+
+Map data uses separate data licenses:
+
+- The bundled Toronto road network in [`data/toronto/`](data/toronto/NOTICE.txt) (and derived Toronto web-demo data) is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- The 9th DIMACS Challenge New York and Bay Area road networks are public-domain reference datasets.

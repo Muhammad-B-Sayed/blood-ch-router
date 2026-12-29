@@ -3,16 +3,22 @@
 set -eu
 cd "$(dirname "$0")/.."
 gate="$(pwd)/../_coord/gate.py"
-python3 "$gate" status
+run_gated() {
+  if [ -f "$gate" ]; then
+    python3 "$gate" status
+    python3 "$gate" run --project blood-ch-router --profile blood -- "$@"
+  else
+    "$@"
+  fi
+}
 if [ "$#" = 0 ]; then set -- NY BAY directed; fi
-python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+run_gated sh -ec '
   mkdir -p build
   blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
 '
 for region in "$@"; do
   case "$region" in NY|BAY|directed|TO) ;; *) echo "unknown region" >&2; exit 2;; esac
-  python3 "$gate" status
-  python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+  run_gated sh -ec '
     root="$PWD/build/regions/$1"
     export BLOOD_NO_VERDICT_CACHE=1
     unset ROUTER_TORONTO ROUTER_REGION

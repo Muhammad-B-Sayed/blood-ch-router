@@ -7,13 +7,9 @@ This optional engine spends extra time and memory after CH01 preparation. It bui
 Run from the repository root with the pinned Blood 0.0.25 toolchain on PATH. The last command assumes the comparison driver has prepared its tiny fixture.
 
 ```sh
-gate=../_coord/gate.py
-python3 "$gate" status
-python3 "$gate" run --project blood-ch-router --profile blood -- env BLOOD_CPU=native blood --frozen build cli.hub.main --release --opt 3 -o build/hub
-python3 "$gate" status
-python3 "$gate" run --project blood-ch-router --profile blood -- blood test crates/cli/hub_tests.blood crates/ch_query/hub_tests.blood --engine native
-python3 "$gate" status
-printf 'check test distance\ncheck test path\nquit\n' | python3 "$gate" run --project blood-ch-router --profile blood -- build/hub build/m4/tiny hub build/tiny.hub check
+BLOOD_CPU=native blood --frozen build cli.hub.main --release --opt 3 -o build/hub
+blood test crates/cli/hub_tests.blood crates/ch_query/hub_tests.blood --engine native
+printf 'check test distance\ncheck test path\nquit\n' | build/hub build/m4/tiny hub build/tiny.hub check
 ```
 
 Use the same validated, complete CH01 for the packed and hub engines. Structural validation alone cannot prove that a producer added every required shortcut. The CLI checks the node count and every original record against the canonical graph file. Only the packed hierarchy enters `ch_query.build_hubs`. The returned index owns its data. Share it read-only and provide each caller a separate `ch_query.HubScratch`. A distance-only call accepts zero-length scratch. A path call needs scratch sized for the node count. A failed query clears both output lengths.

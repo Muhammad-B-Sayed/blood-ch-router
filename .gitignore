@@ -1,4 +1,5 @@
 .blood/
+.cloudflare/
 build/
 target/
 *.wasm

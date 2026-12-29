@@ -11,8 +11,15 @@ esac
 # command string. Never download software during the offline test.
 if [ "$#" = 0 ]; then . ./tools/playwright_path; fi
 gate="$(pwd)/../_coord/gate.py"
-python3 "$gate" status
-exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+run_gated() {
+  if [ -f "$gate" ]; then
+    python3 "$gate" status
+    exec python3 "$gate" run --project blood-ch-router --profile blood -- "$@"
+  else
+    exec "$@"
+  fi
+}
+run_gated sh -ec '
   blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
   node demo/build.mjs
   if [ "$#" = 0 ]; then

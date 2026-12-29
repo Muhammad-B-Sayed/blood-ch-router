@@ -48,7 +48,7 @@ The [raw Dijkstra calculator](../tests/packed/raw_check.cpp) also computed the f
 
 The 768 mixed pairs use the same pair encoding as the final set. The NY digest is `d5791ef3188284ca48dfe7df6d7082d1693e0f7474a24299f43a59898a728330`. BAY is `3de17b7b4da287bf2e0a751f32a073f300ae8d98c87fe66b6edfc919849d8f54`.
 
-The following are Opus's independent predictions for the agreed default order, limits and zero milliseconds per unit. Resolve differences by locating the first differing file section, search decision or path. The text of the specification decides which implementation needs a fix. Settled counts include stalled nodes. Work and path lengths cover the 10,000 final pairs only.
+The following are the independent reference predictions for the agreed default order, limits and zero milliseconds per unit. Resolve differences by locating the first differing file section, search decision or path. The text of the specification decides which implementation needs a fix. Settled counts include stalled nodes. Work and path lengths cover the 10,000 final pairs only.
 
 | Region | Max edges | Settled off / on | Outgoing reads off / on | Stalls forward / backward |
 |---|---:|---:|---:|---:|

@@ -28,8 +28,7 @@ The project builds directly from the four normalized files. No current API or Py
 ```sh
 uv venv --python 3.12 build/toronto/env
 uv pip install --python build/toronto/env/bin/python --only-binary :all: osmium==4.4.0
-python3 ../_coord/gate.py status
-python3 ../_coord/gate.py run --project blood-ch-router --profile blood -- build/toronto/env/bin/python tools/toronto.py extract
+build/toronto/env/bin/python tools/toronto.py extract
 cmp build/toronto/source.json data/toronto/source.json
 ```
 

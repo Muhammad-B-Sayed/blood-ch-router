@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from a normal shell. The coordinator owns admission for the entire run.
+# Run from a normal shell. Uses ../_coord/gate.py automatically when present.
 set -eu
 cd "$(dirname "$0")/.."
 case "$*" in
@@ -7,9 +7,16 @@ case "$*" in
   --evaluate) export ROUTER_EVALUATE=1 ;;
   *) echo "usage: tools/verify [--evaluate]" >&2; exit 2 ;;
 esac
-gate="$(pwd)/../_coord/gate.py"
-python3 "$gate" status
-exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+run_gated() {
+  gate="$(pwd)/../_coord/gate.py"
+  if [ -f "$gate" ]; then
+    python3 "$gate" status
+    exec python3 "$gate" run --project blood-ch-router --profile blood -- "$@"
+  else
+    exec "$@"
+  fi
+}
+run_gated sh -ec '
   mkdir -p build
   export BLOOD_NO_VERDICT_CACHE=1
   blood --frozen check

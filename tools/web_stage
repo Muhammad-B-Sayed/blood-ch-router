@@ -1,7 +1,9 @@
 #!/bin/sh
-# Internal stage, called only after coordinator admission by tools/build_web.
+# Internal stage, called by tools/build_web.
 set -eu
-test "$COORD_GATE_ACTIVE" = 1
+if [ -f "$(pwd)/../_coord/gate.py" ]; then
+  test "${COORD_GATE_ACTIVE:-0}" = 1
+fi
 mkdir -p build
 blood --frozen build cli.main -o build/blood-ch-router
 blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm

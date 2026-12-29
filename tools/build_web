@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from an ordinary shell on the shared host. No public deployment.
+# Build (and optionally verify) the static route atlas in build/web-demo/.
 set -eu
 cd "$(dirname "$0")/.."
 case "$*" in
@@ -8,5 +8,9 @@ case "$*" in
   *) echo "usage: tools/build_web [--verify]" >&2; exit 2 ;;
 esac
 gate="$(pwd)/../_coord/gate.py"
-python3 "$gate" status
-exec python3 "$gate" run --project blood-ch-router --timeout 14400 --profile blood -- sh tools/web_stage "$@"
+if [ -f "$gate" ]; then
+  python3 "$gate" status
+  exec python3 "$gate" run --project blood-ch-router --timeout 14400 --profile blood -- sh tools/web_stage "$@"
+else
+  exec sh tools/web_stage "$@"
+fi

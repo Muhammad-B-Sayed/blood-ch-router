@@ -4,7 +4,7 @@ Open the site and Toronto loads automatically. Select New York or Bay Area to sw
 
 ## Build
 
-Use the repository's pinned Blood 0.0.25, wasm-ld, Node and Python 3.11 or newer on the shared Linux host. The wrapper checks host load and requests a Blood slot. Run it from an ordinary shell, outside any other reservation.
+Use Blood 0.0.25, `wasm-ld`, Node and Python 3.11 or newer. Run from the repository root:
 
 ```sh
 ./tools/build_web --verify
@@ -24,7 +24,7 @@ Visit [the local preview](http://127.0.0.1:8080/) on the same machine. The previ
 
 The build produces two ZIP files. `build/web-demo.zip` contains the site with `index.html` at its root. `build/route-atlas.zip` is for offline use. Extract it and open `map.html`, then select the engine and the two files inside TO, NY or BAY.
 
-Extract the web ZIP before copying individual files to a host. The publish directory is `build/web-demo/`. Keep its contents together, with `index.html` at the root of the site or its subdirectory. No backend, remote tiles, API key or build step on the host is required. It works as a static artifact for Cloudflare Pages, Vercel or GitHub Pages. Keep the repository, raw inputs, tests and other build products outside the site.
+Extract the web ZIP before copying individual files to a host. The publish directory is `build/web-demo/`. Keep its contents together, with `index.html` at the root of the site or its subdirectory. No backend, remote tiles, API key or build step on the host is required. It works directly as a static site on Cloudflare Workers Static Assets (`cf deploy ./build/web-demo`), Cloudflare Pages, Vercel or GitHub Pages. Keep the repository, raw inputs, tests and other build products outside the site.
 
 Serve the `.bin` files as ordinary binary data. Each holds an independent gzip stream, so do not mark the stored bytes as HTTP gzip content encoding. The page requests the WebAssembly module and map parts relative to the page. Each filename includes the first 16 characters of the file's SHA-256 digest. The browser checks each response's length and SHA-256 before use, caps each inflated chunk at its declared size, then validates the complete index and its coordinates in WebAssembly. An interrupted load cannot publish over a newer selection. Only the active region owns a live router. The page needs a browser with WebAssembly, BigInt, Canvas, Web Crypto, fetch streams and DecompressionStream.
 

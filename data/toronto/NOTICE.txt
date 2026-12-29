@@ -11,6 +11,7 @@ https://download.bbbike.org/osm/bbbike/Toronto/
 Source PBF SHA-256 a40fc4370260532c7f83f6db4c9fbcd8b753c3fc7e42d394e58c49d38075dd7b
 
 The regional data includes a selected public motor vehicle network, one-way
-directions and estimated driving times. There are no turn restrictions or
-traffic updates. It is a historical demonstration, not navigation guidance.
+directions and typical daytime estimates for road types, congestion zones
+and intersections. It excludes live traffic and turn restrictions.
+Use this demonstration for exploration only.
 Use the Toronto data download on the map for the machine-readable files.

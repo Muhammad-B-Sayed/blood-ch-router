@@ -2,7 +2,7 @@
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See NOTICE.txt for attribution. This extract uses a 26 December 2026 [BBBike Toronto snapshot](https://download.bbbike.org/osm/bbbike/Toronto/). The download address changes content over time. The exact SHA-256 of the original .osm.pbf and hashes of the uncompressed derived files are in source.json.
 
-The rectangle covers 79.68° W to 79.08° W and 43.56° N to 43.865° N. It contains Toronto and portions of nearby municipalities. This is a selection of roads for a public passenger car. It omits private, destination-only, service and restricted roads. It cannot represent time-dependent access, traffic, turn restrictions, stop penalties or lane guidance.
+The rectangle covers 79.68° W to 79.08° W and 43.56° N to 43.865° N. It contains Toronto and portions of nearby municipalities. This is a selection of roads for a public passenger car. It omits private, destination-only, service and restricted roads. It cannot represent time-dependent access, live traffic, turn restrictions or lane guidance.
 
 ## Reading the files
 
@@ -19,7 +19,11 @@ The importer splits ways at missing, excluded and out-of-bounds nodes. It keeps 
 
 Explicit motorcar and motor vehicle access and direction tags take precedence over broader tags. Roundabouts and motorways default to forward travel unless marked otherwise. A value of -1 allows travel opposite to the node order. Reversible and alternating ways are excluded. Conditional tags and relations are not evaluated.
 
-For each direction the importer uses the numeric directional speed limit, then the general speed limit, converting mph to km/h. If neither is usable, the assumed speeds in km/h are 100 for motorways, 80 for trunks, 50 for primary and secondary roads, 40 for tertiary and unclassified roads, 30 for residential streets and 10 for living streets. Link defaults are 50, 50, 40, 40 and 30 for motorway through tertiary. Estimates use the full polyline length in metres times 3,600 divided by km/h. Round to the nearest millisecond, minimum one. Keep the least costly arc for each ordered pair. These are free-flow estimates for a demonstration.
+For each direction the importer uses the numeric directional speed limit, then the general speed limit, converting mph to km/h. If neither is usable, the assumed speeds in km/h are 100 for motorways, 80 for trunks, 50 for primary and secondary roads, 40 for tertiary and unclassified roads, 30 for residential streets and 10 for living streets. Link defaults are 50, 50, 40, 40 and 30 for motorway through tertiary.
+
+The typical daytime model limits moving speed by road class and uses a fraction of the limit above. It slows each original segment near downtown Toronto and the 401 corridor. The effect tapers with distance and can double moving time. The importer adds average delays for mapped traffic lights and stop signs, plus a smaller delay for other junctions outside motorways. It excludes live traffic and turn restrictions.
+
+The importer rounds each directed edge to the nearest millisecond, with a minimum of one, and keeps the least costly edge for each ordered pair. See the [model and constants](https://github.com/Muhammad-B-Sayed/blood-ch-router/blob/main/tools/toronto.py).
 
 ## Verify or re-extract
 

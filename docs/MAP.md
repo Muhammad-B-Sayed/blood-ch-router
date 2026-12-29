@@ -4,7 +4,7 @@ Open `build/map.html` directly in Chromium. Choose `build/ch_kernel.wasm` in the
 
 Click within 12 screen pixels of a vertex, then click a destination. The map labels the snapped external node IDs. A third click starts another trip. The arrow button swaps the endpoints and runs a new search. Clear route keeps the current view. Reset clears the route and fits the full region. Drag to pan. Zoom with the wheel or the plus and minus buttons. With the map focused, arrow keys pan and plus and minus zoom.
 
-The orange line follows every original route edge. Each segment joins two recorded coordinates. The three OpenStreetMap networks keep extra points along bends. Their estimates use the full street length before the builder simplifies the line. The [historical DIMACS networks](REGIONS.md) can omit roads and bridges. They have no turn restrictions or live traffic. The exact integer total is a travel-time score. Neither region specifies a conversion to seconds. The query timer measures computation on this device.
+The orange line follows every original route edge. Each segment joins two recorded coordinates. The three OpenStreetMap networks keep extra points along bends. Their [typical daytime estimates](WEB.md#how-the-map-estimates-driving-time) use full street lengths, road type, urban congestion and intersection delays. They exclude live traffic and turn restrictions. The [historical DIMACS networks](REGIONS.md) can omit roads and bridges. They have no turn restrictions or live traffic. The exact integer total is a travel-time score. Neither region specifies a conversion to seconds. The query timer measures computation on this device.
 
 ## Prepare the page
 
@@ -41,7 +41,7 @@ The [native replay](../tests/map/native.py) calls the packed C ABI in `build/ch_
 
 ## Three-city offline check
 
-The 41,195-byte page with SHA-256 `375b793e3b1d3fa2f75fa7661b9b7dcb06f00be92e9411372431b4edbf62a2a8` matched the native library in 3,100 calls. The suite checked all three OpenStreetMap cities, the three historical and synthetic fixtures and a small chain. It made no external requests and skipped no cases.
+The 41,227-byte page with SHA-256 `11f0449066b30549690a72853c2f19163a3a437a52b5ed8ff60c46221dde4d58` matched the native library in 3,100 calls. The suite checked all three OpenStreetMap cities, the three historical and synthetic fixtures and a small chain. It made no external requests and skipped no cases.
 
 ## Earlier offline results
 

@@ -460,7 +460,7 @@ async function openMap({index, coords, classes, region, expected, signal}) {
   $("kind").textContent = toronto ? "GREATER TORONTO AREA" : osm ? "OPENSTREETMAP" : name ? "DIMACS ROAD NETWORK" : "CH01 ROAD NETWORK";
   $("credit").hidden = !osm;
   $("limits").textContent = osm ?
-    "Estimated from street lengths and speeds. No live traffic, signals or turn restrictions." :
+    "Typical daytime estimate with road type, urban congestion and intersection delays. No live traffic or turn restrictions." :
     "Historical data may omit roads and bridges. No live traffic or turn restrictions.";
   $("stats").textContent = number(n) + " nodes · " + number(m) + " directed edges";
   $("size").textContent = "WASM · " + number(engine.byteLength) + " bytes";

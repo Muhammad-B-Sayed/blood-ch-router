@@ -104,6 +104,75 @@ def metres(a, b):
     return math.hypot(dx, a[1] - b[1]) * (math.pi * 6371008.8 / 180e6)
 
 
+# Typical moving speeds in km/h, before local congestion and stops. The
+# second value leaves room below a signed limit even on slower stretches.
+DAYTIME = {
+    "motorway": (86, 0.90),
+    "trunk": (65, 0.87),
+    "primary": (52, 0.84),
+    "secondary": (45, 0.82),
+    "tertiary": (38, 0.80),
+    "unclassified": (32, 0.80),
+    "residential": (26, 0.78),
+    "living_street": (9, 0.80),
+    "motorway_link": (42, 0.84),
+    "trunk_link": (38, 0.82),
+    "primary_link": (31, 0.80),
+    "secondary_link": (30, 0.80),
+    "tertiary_link": (24, 0.80),
+}
+
+# Centre in microdegrees, east/west and north/south half-strength distances
+# in kilometres, peak share of the additional travel time.
+ZONES = {
+    "TO": [
+        (-79385000, 43652000, 5, 4, 1.0),  # Downtown
+        (-79395000, 43752000, 12, 5, 0.45),  # North York and the 401
+    ],
+    "NYC": [
+        (-73985000, 40755000, 4, 6, 1.0),  # Midtown
+        (-74005000, 40710000, 3, 4, 0.95),  # Lower Manhattan
+        (-73985000, 40692000, 4, 4, 0.85),  # Downtown Brooklyn
+        (-73895000, 40739000, 6, 5, 0.4),  # Queens
+    ],
+    "SF": [
+        (-122402000, 37787000, 2.2, 2.4, 1.0),  # Downtown and SoMa
+        (-122272000, 37805000, 1.7, 1.7, 0.6),  # Oakland
+        (-122345000, 37815000, 3, 1.6, 0.22),  # Bay Bridge
+    ],
+}
+
+
+def congestion(city, point):
+    # Blend overlapping zones smoothly. A cluster of centres can at most
+    # double moving time. A motorway far outside the city keeps its speed.
+    x, y = point
+    scale = math.cos(math.radians(y / 1e6)) * 0.000111195
+    remaining = 1.0
+    for cx, cy, rx, ry, strength in ZONES[city]:
+        dx = (x - cx) * scale / rx
+        dy = (y - cy) * 0.000111195 / ry
+        remaining *= 1 - strength / (1 + dx * dx + dy * dy)
+    return 2 - remaining
+
+
+def delay(node, direction, controls, junctions, road):
+    control = controls.get(node)
+    if control:
+        kind, side = control
+        if side not in ("forward", "backward") or side == direction:
+            return 10000 if kind == "traffic_signals" else 4500
+        return 0
+    if road != "motorway" and node in junctions:
+        return 1500
+    return 0
+
+
+def moving_ms(road, limit, adjusted_metres):
+    cap, fraction = DAYTIME[road]
+    return adjusted_metres * 3600 / min(cap, limit * fraction)
+
+
 def shape(points, lo, hi):
     """Split curves at deviations over 4 m. Keep extra points on long blocks."""
     todo = [(lo, hi)]
@@ -139,6 +208,7 @@ def collect(inputs, bounds, city):
     counts = Counter()
     roads = []
     places = {}
+    controls = {}
     display = {
         "Toronto",
         "North York",
@@ -178,6 +248,12 @@ def collect(inputs, bounds, city):
             tags = node.tags
             if not tags:
                 return
+            kind = tags.get("highway")
+            if kind in ("traffic_signals", "stop"):
+                direction = (
+                    tags.get("traffic_signals:direction") if kind == "traffic_signals" else None
+                )
+                controls[node.id] = (kind, direction or tags.get("direction", "both"))
             if tags.get("place") in (
                 "city",
                 "town",
@@ -228,6 +304,7 @@ def collect(inputs, bounds, city):
                 level,
                 speed(tags, "forward") if forward else 0,
                 speed(tags, "backward") if reverse else 0,
+                tags["highway"],
             )
             run = []
             for node in way.nodes:
@@ -257,13 +334,24 @@ def collect(inputs, bounds, city):
             for pbf in inputs:
                 with osmium.io.Reader(str(pbf), kind) as reader:
                     osmium.apply(reader, locations, handler)
-    return roads, counts, places
+    return roads, counts, places, controls
 
 
-def network(roads, counts):
+def network(roads, counts, controls, city):
+    # Two ways meeting end to end are often just a change of name or speed.
+    # Count distinct adjacent road nodes, independent of one-way permissions.
+    neighbours = defaultdict(set)
+    for run, _ in roads:
+        for (a, _), (b, _) in zip(run, run[1:]):
+            if counts[a] > 1:
+                neighbours[a].add(b)
+            if counts[b] > 1:
+                neighbours[b].add(a)
+    junctions = {u for u, adjacent in neighbours.items() if len(adjacent) >= 3}
+    del neighbours
     coords = {}
     arcs = {}
-    for run, (way, name, level, forward, reverse) in roads:
+    for run, (way, name, level, forward, reverse, road) in roads:
         points = [p for _, p in run]
         start = 0
         for end in range(1, len(run)):
@@ -274,11 +362,23 @@ def network(roads, counts):
                 if u == v:
                     continue
                 coords[u], coords[v] = points[i], points[j]
-                distance = sum(metres(points[k - 1], points[k]) for k in range(i + 1, j + 1))
-                for a, b, kph in ((u, v, forward), (v, u, reverse)):
+                distance = 0.0
+                for k in range(i, j):
+                    p, q = points[k], points[k + 1]
+                    midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                    distance += metres(p, q) * congestion(city, midpoint)
+                # Include internal controls even on simplified lines. Charge
+                # each arrival once, excluding the departure in that direction.
+                for a, b, kph, direction, arrivals in (
+                    (u, v, forward, "forward", range(i + 1, j + 1)),
+                    (v, u, reverse, "backward", range(j - 1, i - 1, -1)),
+                ):
                     if not kph:
                         continue
-                    ms = max(1, round(distance * 3600 / kph))
+                    waits = sum(
+                        delay(run[k][0], direction, controls, junctions, road) for k in arrivals
+                    )
+                    ms = max(1, round(moving_ms(road, kph, distance)) + waits)
                     if ms > 0xFFFFFFFF:
                         raise ValueError("oversized road weight")
                     entry = (ms, way, level, name, kph, not (forward and reverse))
@@ -350,7 +450,7 @@ def one_way(city, keys, arcs, dense, coords):
     for u, v in keys:
         ms, way, level, name, kph, oneway = arcs[u, v]
         graph[u].append((v, ms))
-        if name and oneway and (v, u) not in arcs and 5000 < ms < 20000:
+        if name and oneway and (v, u) not in arcs and 5000 < ms < 60000:
             choices.append((metres(coords[u], focus), u, v))
 
     def cost(a, b):
@@ -360,7 +460,7 @@ def one_way(city, keys, arcs, dense, coords):
             d, n = heapq.heappop(q)
             if n == b:
                 return d
-            if n in seen or d > 180000:
+            if n in seen or d > 360000:
                 continue
             seen.add(n)
             for t, w in graph[n]:
@@ -381,20 +481,25 @@ def one_way(city, keys, arcs, dense, coords):
     raise ValueError("no one-way example")
 
 
-def extract(city):
-    name, bounds, sources = CITIES[city]
-    scratch = PBF.parent if city == "TO" else Path("build/atlas") / name
-    scratch.mkdir(parents=True, exist_ok=True)
+def read_inputs(city):
+    _, bounds, sources = CITIES[city]
     inputs = []
     for source, pin in sources.items():
-        path = PBF if city == "TO" else scratch.parent / (source + ".osm.pbf")
+        path = PBF if city == "TO" else Path("build/atlas") / (source + ".osm.pbf")
         with path.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != pin:
                 raise ValueError(source)
         inputs.append(path)
-    roads, counts, places = collect(inputs, bounds, city)
-    coords, arcs = network(roads, counts)
-    del roads, counts
+    return collect(inputs, bounds, city)
+
+
+def extract(city):
+    name, bounds, sources = CITIES[city]
+    scratch = PBF.parent if city == "TO" else Path("build/atlas") / name
+    scratch.mkdir(parents=True, exist_ok=True)
+    roads, counts, places, controls = read_inputs(city)
+    coords, arcs = network(roads, counts, controls, city)
+    del roads, counts, controls
     ids = largest(arcs)
     dense = {u: i for i, u in enumerate(ids)}
     keys = sorted(k for k in arcs if k[0] in dense)

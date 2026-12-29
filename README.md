@@ -8,7 +8,7 @@ Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare t
 
 Run `./tools/build_web --verify` to build the static site in `build/web-demo/`. See [build and preview instructions](docs/WEB.md) for prerequisites, coverage, attribution and the browser checks.
 
-[Toronto](data/toronto/README.md), [New York](data/new-york/README.md) and the [central Bay Area](data/bay-area/README.md) use December 2026 roads from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Driving times use road lengths and speeds. They exclude traffic, signals and turn restrictions.
+[Toronto](data/toronto/README.md), [New York](data/new-york/README.md) and the [central Bay Area](data/bay-area/README.md) use December 2026 roads from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The [typical daytime estimate](docs/WEB.md#how-the-map-estimates-driving-time) accounts for road type, urban congestion and intersection delays. These costs affect which route wins. The demo excludes live traffic and turn restrictions.
 
 ## Try the offline map
 

@@ -40,9 +40,19 @@ All three networks use the same public-car importer, one-way handling and intege
 | NYC | [New York City and adjacent roads](../data/new-york/README.md) | mi |
 | SF | [San Francisco, Oakland, Berkeley and the airport](../data/bay-area/README.md) | mi |
 
-The map can show streets outside the selected road network. Both endpoints must fall inside the selected region, within 1.2 km of a road vertex. The nearest vertex may be across a barrier. The router can only travel on roads in the snapshot. Its time estimate uses original street lengths and posted or assumed speeds. It omits traffic, signals, lane choices and turn restrictions. Distance sums great-circle lengths along the returned polyline. Simplifying curves can shorten this displayed distance slightly.
+The map can show streets outside the selected road network. Both endpoints must fall inside the selected region, within 1.2 km of a road vertex. The nearest vertex may be across a barrier. The router can only travel on roads in the snapshot. Distance sums great-circle lengths along the returned polyline. Simplifying curves can shorten this displayed distance slightly.
 
 The timing badge measures one browser call that returns the full route, including the path copy. It excludes map drawing, geocoding and distance formatting. The browser can round very short calls to zero. The host headers request cross-origin isolation for better timer precision where supported. The [DIMACS measurements](MEASUREMENTS.md) use separate historical graphs and fixed query lists. The badge is not a benchmark.
+
+## How the map estimates driving time
+
+The [importer](../tools/toronto.py) estimates a typical daytime drive before the router chooses a path. A road with many lights can lose to a longer road with fewer stops. Repeating a trip on the same map gives the same estimate at any hour.
+
+- **Moving speed.** Each road class has a speed cap and uses a fraction of the posted or assumed limit, whichever gives the lower speed. For example, a motorway with a 100 km/h limit starts at 86 km/h. A primary road with a 50 km/h limit starts at 42 km/h.
+- **Congestion.** The importer measures each original line segment and samples congestion at its midpoint. Moving time can double downtown. The effect fades smoothly with distance. Overlapping zones share the same twofold ceiling. The zones cover Toronto and the 401 corridor, Manhattan, downtown Brooklyn and Queens, and the downtown cores and bridge approaches in San Francisco and Oakland.
+- **Intersections.** Each arrival at a mapped signal adds 10 seconds on average. A stop sign adds 4.5 seconds. The importer respects forward and backward tags and counts controls even when the display omits a point. Other junctions with at least three distinct neighbours add 1.5 seconds outside motorways. A bend or a change in street name alone adds nothing.
+
+These are fixed assumptions for the demo. The estimates exclude live traffic, actual light cycles, turn restrictions and lane choices. The route checks below verify the shortest path under those assumptions. They do not measure accuracy against observed trips.
 
 ## Map and search services
 
@@ -56,7 +66,7 @@ Photon's [public demo server](https://github.com/komoot/photon#demo-server) is f
 
 Run `./tools/verify_regions TO NYC SF` for the full road verification. It needs a C++17 compiler for the independent reference search. The native tests check all trips against Dijkstra on the original graph. A second implementation reads the raw directed edges. The WebAssembly replay checks distance, meeting vertex, all nodes and edge IDs across both search modes. The first two queries in each region test a one-way street and its detour back.
 
-The [Playwright suite](../tests/map/hosted.mjs) serves the generated site on a temporary loopback port under a subdirectory. It checks the map, location suggestions, native route bytes, drawn geometry, units, reversal, dragging, cache reuse, cancelled loads and error recovery. It uses live map tiles. Routine runs use local responses for Photon. Set `MAP_LIVE_SEARCH=1` for a small live address and reverse lookup check. Set `MAP_SCREENSHOTS=1` to save the screen captures in `build/screenshots/`.
+The [Playwright suite](../tests/map/hosted.mjs) serves the generated site on a temporary loopback port under a subdirectory. It checks that a popular trip in each city shows the rounded route cost within a plausible daytime range. It also checks that suburban trips on Highway 407, the West Shore Expressway and the Bayshore Freeway average between 55 and 90 km/h. It checks the map, location suggestions, native route bytes, drawn geometry, units, reversal, dragging, cache reuse, cancelled loads and error recovery. It uses live map tiles. Routine runs use local responses for Photon. Set `MAP_LIVE_SEARCH=1` for a small live address and reverse lookup check. Set `MAP_SCREENSHOTS=1` to save the screen captures in `build/screenshots/`.
 
 ### Three-city verification
 

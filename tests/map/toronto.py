@@ -10,7 +10,20 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from toronto import CITIES, directory, access, directions, network, sha, speed
+from toronto import (
+    CITIES,
+    DAYTIME,
+    SPEEDS,
+    ZONES,
+    access,
+    congestion,
+    directions,
+    directory,
+    moving_ms,
+    network,
+    sha,
+    speed,
+)
 
 INF = 2**64 - 1
 
@@ -34,9 +47,53 @@ def profile():
     assert speed(rules, "forward") == 50 and speed(rules, "backward") == 40
     # Collinear internal shape point collapses, but a shared intersection cannot.
     points = [(i, (0, 100 * i)) for i in range(4)]
-    ways = [(points, (7, "A", 1, 40, 0)), (points, (8, "B", 0, 20, 0))]
-    _, arcs = network(ways, {0: 1, 1: 1, 2: 2, 3: 1})
-    assert list(arcs) == [(0, 2), (2, 3)] and arcs[0, 2][0] == 2002 and arcs[0, 2][1] == 7
+    a = (7, "A", 1, 40, 0, "primary")
+    b = (8, "B", 0, 20, 0, "residential")
+    ways = [(points, a), (points, b)]
+    counts = {0: 1, 1: 1, 2: 2, 3: 1}
+    _, arcs = network(ways, counts, {}, "TO")
+    assert list(arcs) == [(0, 2), (2, 3)] and arcs[0, 2][1] == 7
+    assert arcs[0, 2][0] == 2383  # 22.24 m at 33.6 km/h, no junction
+    assert network(ways[::-1], counts, {}, "TO")[1] == arcs
+    assert DAYTIME.keys() == SPEEDS.keys()
+    for kind, limit in SPEEDS.items():
+        assert moving_ms(kind, limit, 1000) > 3600000 / limit
+    assert moving_ms("motorway", 100, 1000) < moving_ms("motorway_link", 100, 1000)
+    for city, zones in ZONES.items():
+        x, y = zones[0][:2]
+        assert congestion(city, (x, y)) == 2
+        assert 1 < congestion(city, (x, y - 200000)) < congestion(city, (x, y - 10000)) < 2
+
+    # One signal inside a simplified line and one stop at a shared endpoint.
+    # Splitting at the stop must not charge again on the next departure.
+    through = [(points, (7, "A", 1, 40, 40, "primary"))]
+    controls = {1: ("traffic_signals", "forward"), 2: ("stop", "both")}
+    _, plain = network(through, counts, {}, "TO")
+    _, timed = network(through, counts, controls, "TO")
+    assert timed[0, 2][0] - plain[0, 2][0] == 14500
+    assert timed[2, 0] == plain[2, 0] and timed[2, 3] == plain[2, 3]
+    assert timed[3, 2][0] - plain[3, 2][0] == 4500
+    _, split = network(through, counts | {1: 2}, controls, "TO")
+    assert abs(split[0, 1][0] + split[1, 2][0] - timed[0, 2][0]) <= 1
+    branch = ([points[2], (4, (100, 200))], b)
+    _, junction = network(through + [branch], counts | {4: 1}, {}, "TO")
+    assert junction[0, 2][0] - plain[0, 2][0] == 1500
+    _, controlled = network(through + [branch], counts | {4: 1}, controls, "TO")
+    assert controlled[0, 2] == timed[0, 2]
+    motorway = [(points, (9, "M", 2, 100, 0, "motorway"))]
+    _, ramp = network(motorway + [branch], counts | {4: 1}, {}, "TO")
+    _, straight = network(motorway, counts, {}, "TO")
+    assert ramp[0, 2] == straight[0, 2]
+
+    # A signal can make a longer parallel road faster. A stop tagged for the
+    # opposite direction should not change the forward winner.
+    direct = [points[0], points[1], points[2]]
+    longer = [points[0], (4, (30, 100)), points[2]]
+    alternatives = [(direct, a), (longer, (8, "B", 1, 40, 0, "primary"))]
+    shared = {0: 2, 1: 1, 2: 2, 4: 1}
+    for control, winner in [({}, 7), ({1: ("stop", "backward")}, 7), (controls, 8)]:
+        _, choices = network(alternatives, shared, control, "TO")
+        assert choices[0, 2][1] == winner
     print("Road profile passed")
 
 

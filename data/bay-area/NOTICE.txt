@@ -13,4 +13,5 @@ https://download.bbbike.org/osm/bbbike/Berkeley/
 PBF SHA-256 a1ff7c6e46ce604cff7c0c73002849adb1ebaf9215453bba0e1cc8c582e44745
 
 This selection of public roads includes one-way directions and estimated
-driving times. It omits traffic, signals and turn restrictions.
+typical daytime driving times. Estimates account for road types, congestion
+zones and intersection delays. They exclude live traffic and turn restrictions.

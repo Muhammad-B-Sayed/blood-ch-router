@@ -61,7 +61,8 @@ Pick two points, drag to pan and scroll to zoom. In Toronto, try the
 one-way street example, then reverse the trip to see the detour.
 
 TO covers Toronto, NYC covers New York and SF covers the central Bay Area.
-All driving times are estimates based on road lengths and speeds.
+Typical daytime estimates account for road type, urban congestion
+and intersection delays.
 No driving directions, live traffic or turn restrictions.
 See NOTICE.txt for sources and licensing.
 

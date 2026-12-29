@@ -117,6 +117,31 @@ async function ready(page, key) {
   assert.equal(await page.locator("[aria-pressed=true]").getAttribute("data-city"), key);
   assert.equal(await page.locator(".trip").count(), 3, key + " sample routes");
 }
+
+async function checkDaytime(page, key, examples) {
+  // Compare a popular trip against its actual route cost. Also check that
+  // congestion does not slow an entire region to downtown speeds.
+  const { trip, range, highway } = {
+    TO: { trip: 2, range: [18, 23], highway: [5658, 3640] }, // Highway 407
+    NYC: { trip: 2, range: [32, 44], highway: [116214, 105724] }, // West Shore Expressway
+    SF: { trip: 1, range: [25, 35], highway: [36472, 56386] }, // Bayshore Freeway
+  }[key];
+  const [minutes, kph] = await page.evaluate(
+    ({ popular, highway }) => {
+      const sample = atlas.router.route(...popular);
+      const drive = journey(...highway);
+      return [
+        Math.round(Number(sample.distance) / 60000),
+        (3600 * lengthMetres(drive.line)) / Number(drive.answer.distance),
+      ];
+    },
+    { popular: examples.slice(2 * trip, 2 * trip + 2), highway },
+  );
+  assert.ok(minutes >= range[0] && minutes <= range[1], key + " daytime minutes: " + minutes);
+  assert.ok((await page.locator(".trip small").nth(trip).innerText()).startsWith(minutes + " min · "));
+  assert.ok(kph >= 55 && kph <= 90, key + " suburban highway km/h: " + kph);
+}
+
 async function still(page) {
   await page.waitForFunction(
     () => !map.isMoving() && map.loaded() && map.areTilesLoaded() && !!map.getLayer("route"),
@@ -311,6 +336,7 @@ async function device(mobile) {
           .slice(0, 6)
           .map((p) => snap(p.xy, p.name)?.id),
       );
+      await checkDaytime(page, key, examples);
       for (let i = 0; i < 6; i += 2) {
         const a = examples[i],
           b = examples[i + 1];
@@ -403,6 +429,9 @@ async function device(mobile) {
     assert.ok((await named).ok());
     await page.waitForFunction(() => stops[0]?.name && !/^[\d.-]+, /.test(stops[0].name));
     await click("#info");
+    const about = await page.locator("#about").innerText();
+    assert.match(about, /typical daytime/i);
+    assert.match(about, /exclude live traffic and turn\s+restrictions/i);
     assert.equal(await page.locator("#data a[download]").count(), 3);
     await click("#close");
     assert.deepEqual(await page.evaluate(() => window.faults), []);

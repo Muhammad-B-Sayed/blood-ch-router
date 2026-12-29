@@ -45,10 +45,10 @@ def archive(name, files, readme=None):
 def main():
     archive("web-demo.zip", {p.name: p for p in sorted(SITE.iterdir())})
     offline = {name: BUILD / name for name in ("map.html", "ch_kernel.wasm")}
-    for region in ("TO", "NY", "BAY"):
+    for region in ("TO", "NYC", "SF"):
         for name in ("roads.ch01", "roads.co01"):
             offline[f"{region}/{name}"] = BUILD / "regions" / region / name
-    for name in ("NOTICE.txt", "toronto-data.zip"):
+    for name in ("NOTICE.txt", "toronto-data.zip", "new-york-data.zip", "bay-area-data.zip"):
         offline[name] = SITE / name
     archive(
         "route-atlas.zip",
@@ -56,16 +56,16 @@ def main():
         """Offline route atlas
 
 Extract this archive first. Open map.html in Chromium.
-Choose ch_kernel.wasm. Then select both files inside TO, NY or BAY.
+Choose ch_kernel.wasm. Then select both files inside TO, NYC or SF.
 Pick two points, drag to pan and scroll to zoom. In Toronto, try the
 one-way street example, then reverse the trip to see the detour.
 
-TO covers Toronto and nearby areas. Driving times are estimates.
-NY and BAY use historical DIMACS data and relative travel scores.
+TO covers Toronto, NYC covers New York and SF covers the central Bay Area.
+All driving times are estimates based on road lengths and speeds.
 No driving directions, live traffic or turn restrictions.
 See NOTICE.txt for sources and licensing.
 
-Toronto map © OpenStreetMap contributors
+Maps © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
 """.strip()
         + "\n",

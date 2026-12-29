@@ -1,0 +1,52 @@
+{
+  "source": {
+    "NewYork": "b127711d1c16caea1e21a6ac49c5a5ec6d2e96cab2ca401db3f1806282c89faa"
+  },
+  "bounds": [
+    -74260000,
+    40490000,
+    -73690000,
+    40920000
+  ],
+  "nodes": 203984,
+  "arcs": 407626,
+  "noReverse": 118540,
+  "excludedNodes": 659,
+  "files": {
+    "graph.bin": {
+      "size": 4891520,
+      "sha256": "57cc823b31f89367070babfa1fce99819c2c2444d2fe060de53c1bd96cfabc12"
+    },
+    "coords.bin": {
+      "size": 1631872,
+      "sha256": "bbf334505980857fc5f1e293112f443abb193c03d318d400ce8a5620299bc57b"
+    },
+    "osm-ids.bin": {
+      "size": 1631872,
+      "sha256": "b314927572b8c5d2326832b9552ba2e7b648403dfe2faed72bb35b870c700b4e"
+    },
+    "classes.bin": {
+      "size": 407626,
+      "sha256": "b9ed39221653bff19f714e6dd4446ac28e8f242d815ae95c52ad4ac10f704c2b"
+    }
+  },
+  "places": {},
+  "example": {
+    "street": "West 43rd Street",
+    "nodes": [
+      120315,
+      786
+    ],
+    "osmNodes": [
+      1751440888,
+      42430338
+    ],
+    "forward": [
+      120315,
+      786
+    ],
+    "osmWays": [
+      5672464
+    ]
+  }
+}

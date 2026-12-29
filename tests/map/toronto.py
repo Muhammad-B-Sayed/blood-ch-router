@@ -1,4 +1,4 @@
-"""Check the Canadian road profile, pinned bytes and an independent raw edge search."""
+"""Check the shared road profile, pinned bytes and an independent raw edge search."""
 
 import argparse
 import hashlib
@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from toronto import DATA, REGION, access, directions, network, sha, speed
+from toronto import CITIES, directory, access, directions, network, sha, speed
 
 INF = 2**64 - 1
 
@@ -37,7 +37,7 @@ def profile():
     ways = [(points, (7, "A", 1, 40, 0)), (points, (8, "B", 0, 20, 0))]
     _, arcs = network(ways, {0: 1, 1: 1, 2: 2, 3: 1})
     assert list(arcs) == [(0, 2), (2, 3)] and arcs[0, 2][0] == 2002 and arcs[0, 2][1] == 7
-    print("Toronto road profile passed")
+    print("Road profile passed")
 
 
 def oracle():
@@ -136,15 +136,16 @@ def evidence():
     }
     print("Example nodes", routes[0]["nodes"], routes[1]["nodes"])
     print(json.dumps(result, indent=2))
-    pin = DATA / "verification.json"
-    assert result == json.loads(pin.read_text()), "Toronto release differs"
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--oracle", action="store_true")
+    parser.add_argument("--city", choices=CITIES, default="TO")
     args = parser.parse_args()
+    DATA, REGION = directory(args.city)
     profile()
     if args.oracle:
         oracle()
-    evidence()
+    assert evidence() == json.loads((DATA / "verification.json").read_text()), "OSM release differs"

@@ -227,8 +227,8 @@ function trip(start, end) {
       const found = result.status === 1;
       a.nodes = result.nodes;
       $("total").hidden = !found;
-      $("cost").textContent = !found ? "" : a.toronto ? duration(result.distance) : number(result.distance);
-      $("unit").textContent = a.toronto ? "estimated drive" : a.dimacs ? "DIMACS cost units" : "cost units";
+      $("cost").textContent = !found ? "" : a.osm ? duration(result.distance) : number(result.distance);
+      $("unit").textContent = a.osm ? "estimated drive" : a.dimacs ? "DIMACS cost units" : "cost units";
       $("segments").textContent = found ? number(result.edgeCount) +
         (result.edgeCount === 1 ? " segment" : " segments") +
         (a.unit ? " · " + number(result.distance * BigInt(a.unit)) + " ms travel time" : "") : "";
@@ -448,17 +448,18 @@ async function openMap({index, coords, classes, region, expected, signal}) {
   if (classes && (!toronto || classes.byteLength !== m)) throw new Error("Invalid road classes");
   const router = await loadRouter(engine, bytes, points, {budget});
   if (signal?.aborted) { router.close(); signal.throwIfAborted(); }
-  atlas = {router, toronto, region, classes};
+  const osm = toronto || !!kernel.offlineCities[id];
+  atlas = {router, toronto, osm, region, classes};
   const table = new DataView(bytes, Number(meta.getBigUint64(88, true)), m*12);
   const rows = new Uint32Array(m*3);
   for (let i = 0; i < rows.length; i++) rows[i] = table.getUint32(i*4, true);
   Object.assign(atlas, project(points, n), {rows, unit: meta.getUint32(172, true)});
   const name = regions.get(id);
   atlas.dimacs = !!name;
-  $("region").textContent = toronto ? "Toronto" : name || "Local map";
-  $("kind").textContent = toronto ? "GREATER TORONTO AREA" : name ? "DIMACS ROAD NETWORK" : "CH01 ROAD NETWORK";
-  $("credit").hidden = !toronto;
-  $("limits").textContent = toronto ?
+  $("region").textContent = toronto ? "Toronto" : kernel.offlineCities[id] || name || "Local map";
+  $("kind").textContent = toronto ? "GREATER TORONTO AREA" : osm ? "OPENSTREETMAP" : name ? "DIMACS ROAD NETWORK" : "CH01 ROAD NETWORK";
+  $("credit").hidden = !osm;
+  $("limits").textContent = osm ?
     "Estimated from street lengths and speeds. No live traffic, signals or turn restrictions." :
     "Historical data may omit roads and bridges. No live traffic or turn restrictions.";
   $("stats").textContent = number(n) + " nodes · " + number(m) + " directed edges";

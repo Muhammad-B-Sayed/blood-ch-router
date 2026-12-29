@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="route-atlas-build" content="2" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://tiles.openfreemap.org https://photon.komoot.io; worker-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Route atlas · Driving directions</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%232557ed'/%3E%3Cpath d='M6 15 25 6 17 26 14 18Z' fill='white'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="maplibre-5.24.2.css" />
+    <link rel="stylesheet" href="atlas.css" />
+    <script defer src="maplibre-5.24.2.js"></script>
+    <script defer src="atlas.js"></script>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="plane" viewBox="0 0 24 24">
+        <path d="m3 12 2-2 6 1 7-7q3-2 3 1 0 1-1 2l-6 6 1 7-2 1-3-6-4 2-2-1 2-3Z" />
+      </symbol>
+      <symbol id="city" viewBox="0 0 24 24">
+        <path d="M2 21h20M4 21V9h6m0 12V5l9-2v18M13 8h2m-2 4h2m-2 4h2m-8-3v1m0 3v1" />
+      </symbol>
+      <symbol id="park" viewBox="0 0 24 24">
+        <path
+          d="M8 21v-5m-3 0a3 3 0 0 1-2-5 4 4 0 0 1 2-5 3 3 0 0 1 6 0 4 4 0 0 1 2 5 3 3 0 0 1-2 5Zm12 5v-5h4l-4-11-2 5M3 21h18"
+        />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.6" />
+      </symbol>
+      <symbol id="car" viewBox="0 0 24 24">
+        <path d="m4 10 2-5h12l2 5 2 2v6H2v-6l2-2Zm0 0h16M5 14h2m10 0h2M5 18v2m14-2v2" />
+      </symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-13h-8Z" /></symbol>
+    </svg>
+    <main id="map" aria-label="Interactive road map"></main>
+    <nav id="regions" class="float" aria-label="City">
+      <button data-city="TO" aria-pressed="true">Toronto</button>
+      <button data-city="NYC" aria-pressed="false">New York</button>
+      <button data-city="SF" aria-pressed="false">Bay Area</button>
+    </nav>
+    <button id="theme" class="float control" aria-label="Switch map theme">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z" /></svg>
+      <svg class="sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+      </svg>
+    </button>
+    <div id="panel">
+      <section id="directions" class="float" aria-label="Driving directions">
+        <header>
+          <svg class="brand" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="10" />
+            <path d="M6.5 15.2 25 6.6 16.8 26l-2.9-8Z" />
+          </svg>
+          <h1>Route atlas</h1>
+          <button id="info" aria-label="About Route atlas" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5m0-9v.5" />
+            </svg>
+          </button>
+        </header>
+        <div id="fields">
+          <div class="field">
+            <span class="dot a"></span>
+            <input
+              id="start"
+              type="search"
+              role="combobox"
+              aria-label="Start"
+              placeholder="Start"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="matches"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="erase" aria-label="Remove start" hidden>
+              <svg><use href="#cross" /></svg>
+            </button>
+          </div>
+          <div class="field">
+            <span class="dot b"></span>
+            <input
+              id="end"
+              type="search"
+              role="combobox"
+              aria-label="Destination"
+              placeholder="Destination"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="matches"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="erase" aria-label="Remove destination" hidden>
+              <svg><use href="#cross" /></svg>
+            </button>
+          </div>
+          <button id="swap" aria-label="Swap start and destination" disabled>
+            <svg viewBox="0 0 24 24"><path d="M8 20V4L4 8m12-4v16l4-4" /></svg>
+          </button>
+        </div>
+        <div id="suggest" hidden>
+          <div id="matches" role="listbox" aria-label="Places"></div>
+          <p role="status" id="searchStatus"></p>
+        </div>
+        <div id="loading" role="status">
+          <div><span id="phase">Opening Toronto…</span><button id="retry" hidden>Try again</button></div>
+          <progress aria-label="Loading roads" id="progress" value="0" max="1"></progress>
+        </div>
+      </section>
+      <section id="sheet" class="float" aria-label="Trip details" hidden>
+        <div id="samples">
+          <button id="toggleTrips" aria-expanded="true">
+            Popular trips<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>
+          </button>
+          <div id="trips"></div>
+        </div>
+        <div id="result" aria-live="polite" hidden>
+          <div class="row">
+            <svg class="car"><use href="#car" /></svg><strong id="time"></strong><span id="distance"></span>
+            <button id="clear" aria-label="Clear trip">
+              <svg><use href="#cross" /></svg>
+            </button>
+          </div>
+          <div id="speed">
+            <svg><use href="#bolt" /></svg><span id="timing"></span>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="controls">
+      <button id="center" class="float control" aria-label="Recenter map">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7.5" />
+          <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+          <path d="M12 1v3m0 16v3M1 12h3m16 0h3" />
+        </svg>
+      </button>
+      <div class="float">
+        <button id="plus" class="control" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+        </button>
+        <button id="minus" class="control" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+        </button>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <footer>
+      <a href="https://openfreemap.org/">OpenFreeMap</a> ·
+      <a href="https://openmaptiles.org/">© OpenMapTiles</a> ·
+      <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+    </footer>
+    <dialog id="about" aria-labelledby="aboutTitle">
+      <header>
+        <h2 id="aboutTitle">About Route atlas</h2>
+        <button id="close" aria-label="Close">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </header>
+      <p>
+        Choose places or tap the map. Drag either pin to change the route. Blood finds the fastest drive on
+        the roads stored in this tab.
+      </p>
+      <p>
+        Estimates use road lengths and speeds. They exclude live traffic, signals and turn restrictions.
+        Coverage includes parts of each region. This demo is for exploring, not navigation.
+      </p>
+      <h3>How it works</h3>
+      <p id="tech"></p>
+      <p>
+        OpenFreeMap supplies the map. Photon receives typed searches and pin locations for place names.
+        Routing runs on this device.
+      </p>
+      <h3>Download the road data</h3>
+      <p>
+        December 2026 · © OpenStreetMap contributors. The road networks and indexes are available under the
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.
+      </p>
+      <div id="data"></div>
+      <p>
+        <a href="NOTICE.txt">Sources</a> · <a href="MapLibre.txt">MapLibre GL JS</a> ·
+        <a href="MapLibre-dependencies.txt">Libraries</a> · <a href="Inter.txt">Inter</a>
+      </p>
+    </dialog>
+  </body>
+</html>

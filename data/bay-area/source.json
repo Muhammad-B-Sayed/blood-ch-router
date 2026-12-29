@@ -1,0 +1,53 @@
+{
+  "source": {
+    "SanFrancisco": "a6ba5f921ff87542eaca87cc3b676e374aaf9c67bbbd88e82895a94c6d03db7e",
+    "Berkeley": "a1ff7c6e46ce604cff7c0c73002849adb1ebaf9215453bba0e1cc8c582e44745"
+  },
+  "bounds": [
+    -122535000,
+    37545000,
+    -122100000,
+    37925000
+  ],
+  "nodes": 94876,
+  "arcs": 194210,
+  "noReverse": 33454,
+  "excludedNodes": 1515,
+  "files": {
+    "graph.bin": {
+      "size": 2330528,
+      "sha256": "70968f80f2a656970139a3fbf4b8d7caadd8227a2d1c44549b08a66897c17ab6"
+    },
+    "coords.bin": {
+      "size": 759008,
+      "sha256": "6d3e407d88567566c0d4fd5326ea456e1aafb62bfdba9e1a480c73737322b4ec"
+    },
+    "osm-ids.bin": {
+      "size": 759008,
+      "sha256": "327bb57688e8dd28870f6fdc4d37ba63020b962554e40a0c55ae250c76ff21a3"
+    },
+    "classes.bin": {
+      "size": 194210,
+      "sha256": "91e92de9b452805370d74e47b37e3aad493191f68c7bb9653be79cbaedaed3cd"
+    }
+  },
+  "places": {},
+  "example": {
+    "street": "Bush Street",
+    "nodes": [
+      78780,
+      20061
+    ],
+    "osmNodes": [
+      6319217971,
+      65319940
+    ],
+    "forward": [
+      78780,
+      20061
+    ],
+    "osmWays": [
+      1459358940
+    ]
+  }
+}

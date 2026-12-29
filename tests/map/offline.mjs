@@ -241,6 +241,15 @@ try {
     await click("clear");
     console.log("Toronto offline example and reverse passed");
   }
+  for (const [key,city] of [["NYC","New York"],["SF","Bay Area"]]) {
+    const folder="build/regions/"+key+"/";
+    if (!existsSync(folder+"roads.ch01")) continue;
+    await load([folder+"roads.ch01",folder+"roads.co01"]);
+    assert.equal(await get("region").innerText(),city);
+    assert.ok(await get("credit").isVisible());
+    const pairs=readFileSync(folder+"final.bin");
+    await compare(page,key,Array.from({length:128},(_,i)=>[pairs.readUInt32LE(8*i),pairs.readUInt32LE(8*i+4)]));
+  }
   for (const label of ["NY","BAY","directed"]) await regionTest(label);
   const chain = () => [fixture("chain.ch01"), fixture("chain.co01")];
   const bad = chain();

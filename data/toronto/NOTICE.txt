@@ -14,6 +14,3 @@ The regional data includes a selected public motor vehicle network, one-way
 directions and estimated driving times. There are no turn restrictions or
 traffic updates. It is a historical demonstration, not navigation guidance.
 Use the Toronto data download on the map for the machine-readable files.
-
-New York and Bay Area use public-domain 9th DIMACS Challenge road data.
-https://www.diag.uniroma1.it/~challenge9/download.shtml

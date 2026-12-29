@@ -4,24 +4,15 @@ Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare t
 
 ## Try the web demo
 
-**[Try the live Route Atlas demo](https://blood-ch-router.muhammadsayed.workers.dev)** (runs 100% client-side in WebAssembly on Toronto, New York, and Bay Area).
+[Open Route atlas](https://blood-ch-router.muhammadsayed.workers.dev). Search for a street, choose a popular trip or tap the map. Drag either pin to reroute. The browser calculates the route locally. Map tiles come from OpenFreeMap and online place search uses Photon.
 
-To build and test the static site locally in `build/web-demo/`, run `./tools/build_web --verify`. It opens on Toronto. Use **Try a one-way street**, then reverse the route to see the detour. Switch to New York or Bay Area without reloading the page. See the [web build and preview instructions](docs/WEB.md).
+Run `./tools/build_web --verify` to build the static site in `build/web-demo/`. See [build and preview instructions](docs/WEB.md) for prerequisites, coverage, attribution and the browser checks.
 
-Toronto uses a [pinned road network](data/toronto/README.md) from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Driving times estimate travel at fixed speeds. The historical DIMACS maps use relative scores.
+[Toronto](data/toronto/README.md), [New York](data/new-york/README.md) and the [central Bay Area](data/bay-area/README.md) use December 2026 roads from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Driving times use road lengths and speeds. They exclude traffic, signals and turn restrictions.
 
 ## Try the offline map
 
-With Blood 0.0.25 and Node installed, run these commands from the project root.
-
-```sh
-./tools/verify_regions NY
-./tools/verify_map --build-only
-```
-
-Open `build/map.html` directly in Chromium. Select `build/ch_kernel.wasm`, then select `roads.ch01` and `roads.co01` together from `build/regions/NY`. Click two points on the map. Drag to pan, scroll to zoom, or reverse the route to try the other direction. Substitute `BAY` for the Bay Area or `TO` for Toronto. The first preparation may download the [pinned DIMACS inputs](docs/REGIONS.md). Once built, the page needs no server or map service.
-
-The map shows the cost in the source data's units. It cannot give an arrival time. The timer repeats the selected query with a warm cache. See the [browser checks](docs/MAP.md) for file validation, route comparisons and timer limits.
+Extract `build/route-atlas.zip` and open `map.html` in Chromium. Select `ch_kernel.wasm` and both road files from TO, NYC or SF. This separate tool works without a server or internet connection. See the [offline instructions](docs/MAP.md) for the file checks and detailed timer.
 
 ## How fast is a trip?
 
@@ -59,7 +50,7 @@ Both engines precompute lists of reachable hubs for every vertex. Blood also pre
 
 ### What the results cover
 
-Both DIMACS benchmark graphs have an equal-cost reverse for every arc. We used Toronto and a synthetic New York graph to test one-way streets and unreachable pairs outside the timed runs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
+The benchmarks use the original DIMACS graphs, separate from the web maps. Both benchmark graphs have an equal-cost reverse for every arc. We used Toronto and a synthetic New York graph to test one-way streets and unreachable pairs outside the timed runs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
 
 New York needed 20.23 seconds to contract and 0.29 seconds to pack. Building the optional hub index then took another 4.67 seconds including loading and validation. The Bay Area took 9.27 seconds to contract, 0.29 seconds to pack and another 3.36 seconds for hub labels. The Bay Area snapshots take 63 MB packed or 711 MB with hub labels. These are decimal file sizes. See [memory, first calls, means, tails and trip lengths](docs/MEASUREMENTS.md) for all engines.
 
@@ -91,7 +82,7 @@ The DIMACS networks use integer travel-time scores without a reliable conversion
 
 Run `./tools/verify` from the repository root. It checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node.
 
-For the full offline browser check, run `./tools/verify`, `./tools/verify_regions NY BAY directed TO` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
+For the full offline browser check, run `./tools/verify`, `./tools/verify_regions NY BAY directed TO NYC SF` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
 
 Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.
 
@@ -116,5 +107,5 @@ at your option.
 
 Map data uses separate data licenses:
 
-- The bundled Toronto road network in [`data/toronto/`](data/toronto/NOTICE.txt) (and derived Toronto web-demo data) is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- The bundled [Toronto](data/toronto/NOTICE.txt), [New York](data/new-york/NOTICE.txt) and [Bay Area](data/bay-area/NOTICE.txt) road networks and their derived indexes are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - The 9th DIMACS Challenge New York and Bay Area road networks are public-domain reference datasets.

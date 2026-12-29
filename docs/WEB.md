@@ -1,47 +1,71 @@
-# Route atlas for static hosting
+# Route atlas for the web
 
-Open the site and Toronto loads automatically. Select New York or Bay Area to switch. The browser fetches only the selected region and keeps its verified compressed files in memory until the tab closes or reloads. A large local map can evict those files to stay within the memory limit. Queries, route drawing and timing stay in the browser. The server only serves static files.
+The site opens on Toronto. Enter a place or address, tap the map, or choose a popular trip. Drag A or B to reroute. The arrow between the fields reverses the trip. The target button frames the route or recenters the city. The initial colors follow the device setting. The sun or moon changes the entire map.
 
-## Build
+## Layout and design references
 
-Use Blood 0.0.25, `wasm-ld`, Node and Python 3.11 or newer. Run from the repository root:
+The route should stay visible when a panel opens. Like the [OSRM vector frontend](https://github.com/Project-OSRM/osrm-frontend), this map reserves the area beside the desktop panel or between the mobile search box and bottom sheet when it frames a trip. The [Valhalla demo](https://github.com/valhalla/web-app) puts many travel modes and settings around its map. This app only supports driving, so it leaves the map visible and keeps the routing details under About.
+
+[Organic Maps](https://organicmaps.app/) and [CoMaps](https://www.comaps.app/) pair place search with on-device routing. The atlas keeps its small landmark list in the page so visitors can choose a trip even when online search fails. It checks for a nearby road point reachable in both directions for those landmarks. A pin dropped by hand always uses the nearest road vertex inside the snap limit.
+
+After comparing OpenFreeMap's [Positron, Bright, Liberty and Dark styles](https://openfreemap.org/quick_start/) and [Protomaps layer guidance](https://docs.protomaps.com/basemaps/layers), we wrote a [custom style](../demo/streets.js). Street names and building outlines appear as you zoom in. The light and dark palettes use the same roads, place labels and camera. A white or navy outline keeps the blue route distinct from water and highways.
+
+## Build and preview
+
+Use Blood 0.0.25, `wasm-ld`, Node, Python 3.11 or newer, Chromium and [Playwright](MAP.md#verify-offline). Run from the repository root.
 
 ```sh
 ./tools/build_web --verify
-```
-
-Use `./tools/build_web` for a build without the Chromium checks. For verification, install Chromium and Playwright as described in the [offline instructions](MAP.md#verify-offline). The pinned Toronto inputs are in [data/toronto](../data/toronto). The other two maps need the [pinned DIMACS source files](REGIONS.md), which the script downloads on first use. The driver refuses to package a changed index. After changing the graph or router, regenerate and recheck the affected maps before updating any pins.
-
-For a manual preview, serve only the generated directory on loopback.
-
-```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web-demo
 ```
 
-Visit [the local preview](http://127.0.0.1:8080/) on the same machine. The preview needs a secure context such as localhost or HTTPS for the browser's SHA-256 API. The [offline page](MAP.md) remains the option for opening from disk.
+Open [the local preview](http://127.0.0.1:8080/). Use HTTPS outside localhost. The browser needs WebGL 2, WebAssembly, Web Crypto, BigInt, fetch streams and gzip decompression. The first build downloads two [pinned npm archives](../tools/web_vendor.py) for MapLibre GL JS and Inter. The build checks their SHA-512 hashes and copies the browser files and licenses. No npm install scripts run. The public map and place search require internet access.
 
-## Static package
+Use `./tools/build_web` to skip browser checks. Both commands produce the following files.
 
-The build produces two ZIP files. `build/web-demo.zip` contains the site with `index.html` at its root. `build/route-atlas.zip` is for offline use. Extract it and open `map.html`, then select the engine and the two files inside TO, NY or BAY.
+- `build/web-demo/` contains the site. `build/web-demo.zip` contains the same files with `index.html` at the root.
+- `build/route-atlas.zip` contains the [offline tool](MAP.md), the Wasm engine, all three road networks, credits and source downloads. Extract it before opening `map.html`.
 
-Extract the web ZIP before copying individual files to a host. The publish directory is `build/web-demo/`. Keep its contents together, with `index.html` at the root of the site or its subdirectory. No backend, remote tiles, API key or build step on the host is required. It works directly as a static site on Cloudflare Workers Static Assets (`cf deploy ./build/web-demo`), Cloudflare Pages, Vercel or GitHub Pages. Keep the repository, raw inputs, tests and other build products outside the site.
+Check the planned upload with `cf deploy ./build/web-demo --dry-run`. Publish only the contents of the web directory. Serve the `.bin` files as binary data. They contain independent gzip streams, so leave HTTP Content-Encoding unset for the stored bytes. Each site file must be smaller than 24,000,000 bytes. The build splits the road index and coordinate files into 8 MiB blocks before compression.
 
-Serve the `.bin` files as ordinary binary data. Each holds an independent gzip stream, so do not mark the stored bytes as HTTP gzip content encoding. The page requests the WebAssembly module and map parts relative to the page. Each filename includes the first 16 characters of the file's SHA-256 digest. The browser checks each response's length and SHA-256 before use, caps each inflated chunk at its declared size, then validates the complete index and its coordinates in WebAssembly. An interrupted load cannot publish over a newer selection. Only the active region owns a live router. The page needs a browser with WebAssembly, BigInt, Canvas, Web Crypto, fetch streams and DecompressionStream.
+The HTML refers to the application script, stylesheet, Wasm and road data by version or content hash. The browser verifies each engine and road download by size and SHA-256, bounds decompression, and validates the full index and matching coordinates. Switching regions closes the previous router. The tab keeps verified compressed parts for later visits. An interrupted load cannot replace a newer selection.
 
-The builder uses 8 MiB uncompressed chunks. It rejects any output file over 24 MiB, below the [Cloudflare Pages file limit](https://developers.cloudflare.com/pages/platform/limits/#file-size). Keep the [OpenStreetMap credit and license](../data/toronto/NOTICE.txt) on the map and include the machine-readable Toronto road data and notice with the site.
+## Coverage and estimates
 
-## Toronto
+All three networks use the same public-car importer, one-way handling and integer millisecond weights. Each snapshot includes a road database, OpenStreetMap IDs, coordinates, source hashes, a named one-way example and the expected results for 10,000 trips.
 
-Choose **Try a one-way street** and use the arrow between A and B. The example frames both directions so the detour fits on screen. Clear the route to choose points yourself. The travel-time estimate uses street lengths and posted or assumed speeds. The exact millisecond total appears beside the segment count. Traffic, signals, scheduled closures, lane changes and turn restrictions are outside this model. New York and Bay Area continue to use DIMACS cost units.
+| Region | Roads and source | Distance |
+|---|---|---|
+| TO | [Toronto and nearby municipalities](../data/toronto/README.md) | km |
+| NYC | [New York City and adjacent roads](../data/new-york/README.md) | mi |
+| SF | [San Francisco, Oakland, Berkeley and the airport](../data/bay-area/README.md) | mi |
 
-Run `./tools/verify_regions TO` for the full Toronto checks. These need a C++17 compiler for the independent reference search. They cover 10,000 trips, including both directions of the example, with native CH, both packed search modes and Node WebAssembly. Two independent Dijkstra implementations check the costs. The verification also covers original-edge sequences, corrupted data, mismatched coordinates and the [pinned reference answers](../data/toronto/verification.json).
+The map can show streets outside the selected road network. Both endpoints must fall inside the selected region, within 1.2 km of a road vertex. The nearest vertex may be across a barrier. The router can only travel on roads in the snapshot. Its time estimate uses original street lengths and posted or assumed speeds. It omits traffic, signals, lane choices and turn restrictions. Distance sums great-circle lengths along the returned polyline. Simplifying curves can shorten this displayed distance slightly.
 
-The reference searches and WebAssembly agreed on all 10,000 trips, including 72 unreachable destinations. On Adelaide Street West, nodes 3919 to 3950 follow nine eastbound segments in 80,963 ms. None has a direct reverse edge. The trip back follows twelve segments in 109,902 ms.
+The timing badge measures one browser call that returns the full route, including the path copy. It excludes map drawing, geocoding and distance formatting. The browser can round very short calls to zero. The host headers request cross-origin isolation for better timer precision where supported. The [DIMACS measurements](MEASUREMENTS.md) use separate historical graphs and fixed query lists. The badge is not a benchmark.
+
+## Map and search services
+
+[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) draws [OpenFreeMap](https://openfreemap.org/quick_start/) vector tiles. Both palettes use the same OpenMapTiles layer names. Keep the attribution visible and the road data downloads under About. The road databases and derived indexes are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Built-in places and sample trips work locally. After a pause in typing, address search sends the query and region bounds to [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md). A click or completed drag sends the snapped point for reverse lookup. Moving the pin does not stream its position to Photon. The browser keeps a small cache of results. If the service is unavailable, local places and coordinate labels still work.
+
+Photon's [public demo server](https://github.com/komoot/photon#demo-server) is for occasional searches. For sustained traffic, use a dedicated instance and update the search URL and the page's allowed network hosts together. Map and search services receive requests directly from the browser. No route calculation uses a remote server.
 
 ## Browser checks
 
-The [Playwright suite](../tests/map/hosted.mjs) served the site at `/atlas/` on a temporary loopback port. It used Chromium at 1366 by 830 and a touch-enabled mobile viewport at 390 by 844 with two device pixels per CSS pixel. Each viewport matched 528 native calls byte for byte. The suite also checked the vertices drawn in both directions on all three maps. It recorded no console errors, failed HTTP responses or requests outside the site.
+Run `./tools/verify_regions TO NYC SF` for the full road verification. It needs a C++17 compiler for the independent reference search. The native tests check all trips against Dijkstra on the original graph. A second implementation reads the raw directed edges. The WebAssembly replay checks distance, meeting vertex, all nodes and edge IDs across both search modes. The first two queries in each region test a one-way street and its detour back.
 
-The first visit fetched a 52,685-byte page, a 75,321-byte routing engine and 10,314,528 bytes of Toronto data. New York used 27,892,834 compressed bytes and Bay Area used 27,819,421. The largest individual file was 4,226,494 bytes. With the browser's HTTP cache disabled, returning to each map made zero new requests.
+The [Playwright suite](../tests/map/hosted.mjs) serves the generated site on a temporary loopback port under a subdirectory. It checks the map, location suggestions, native route bytes, drawn geometry, units, reversal, dragging, cache reuse, cancelled loads and error recovery. It uses live map tiles. Routine runs use local responses for Photon. Set `MAP_LIVE_SEARCH=1` for a small live address and reverse lookup check. Set `MAP_SCREENSHOTS=1` to save the screen captures in `build/screenshots/`.
 
-The suite checked the attribution files and the local file picker. Separate tests damaged a download, exceeded the declared decompression size and switched maps during download and router creation. The page offered a retry after a bad download and closed the superseded router before it could replace the selected map. For the offline checks, see [the separate file-based test](MAP.md#verify-offline).
+### Three-city verification
+
+For each region, all 10,000 trips agreed across native code, both reference searches and WebAssembly. The table counts directed road links with no direct reverse. The last column counts unreachable trips in the test set.
+
+| Network | Vertices | Directed links | Without reverse | Unreachable |
+|---|---:|---:|---:|---:|
+| [Toronto](../data/toronto/verification.json) | 120,863 | 245,504 | 38,186 | 72 |
+| [New York](../data/new-york/verification.json) | 203,984 | 407,626 | 118,540 | 76 |
+| [Bay Area](../data/bay-area/verification.json) | 94,876 | 194,210 | 33,454 | 153 |
+
+The Adelaide Street West example uses nine links eastbound and twelve on the return. The West 43rd Street example takes one link out and six back. The Bush Street example takes one link out and five back. The verifier checks each link against the public road graph and sums its weight.

@@ -7,15 +7,9 @@ fi
 mkdir -p build
 blood --frozen build cli.main -o build/blood-ch-router
 blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
-python3 tools/toronto.py
-build/blood-ch-router prepare --milliseconds build/regions/TO
-for region in NY BAY; do
-  python3 tools/regions.py "$region"
-  python3 tests/packed/rank_fixture.py "$region"
-  dir="build/regions/$region"
-  if [ ! -s "$dir/roads.ch01" ] || [ ! -s "$dir/roads.co01" ]; then
-    build/blood-ch-router prepare "$dir"
-  fi
+for city in TO NYC SF; do
+  python3 tools/toronto.py --city "$city"
+  build/blood-ch-router prepare --milliseconds "build/regions/$city"
 done
 node demo/build.mjs
 python3 tools/web_assets.py

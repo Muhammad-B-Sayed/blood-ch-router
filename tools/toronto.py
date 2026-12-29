@@ -1,4 +1,4 @@
-"""Build the pinned Toronto public-car network. Only re-extraction needs pyosmium."""
+"""Build pinned public-car networks. Only re-extraction needs pyosmium."""
 
 from collections import Counter, defaultdict
 import gzip
@@ -17,6 +17,28 @@ REGION = Path("build/regions/TO")
 # Coordinates in millionths of a degree. Clip by breaking runs, never by
 # joining the two sides of a missing, restricted or out-of-area vertex.
 BOX = (-79680000, 43560000, -79080000, 43865000)
+CITIES = {
+    "TO": ("toronto", BOX, {"Toronto": PBF_SHA}),
+    "NYC": (
+        "new-york",
+        (-74260000, 40490000, -73690000, 40920000),
+        {"NewYork": "b127711d1c16caea1e21a6ac49c5a5ec6d2e96cab2ca401db3f1806282c89faa"},
+    ),
+    "SF": (
+        "bay-area",
+        (-122535000, 37545000, -122100000, 37925000),
+        {
+            "SanFrancisco": "a6ba5f921ff87542eaca87cc3b676e374aaf9c67bbbd88e82895a94c6d03db7e",
+            "Berkeley": "a1ff7c6e46ce604cff7c0c73002849adb1ebaf9215453bba0e1cc8c582e44745",
+        },
+    ),
+}
+
+
+def directory(city):
+    return Path("data") / CITIES[city][0], Path("build/regions") / city
+
+
 SPEEDS = dict(
     motorway=100,
     trunk=80,
@@ -109,10 +131,11 @@ def shape(points, lo, hi):
         yield i, j
 
 
-def collect(pbf):
+def collect(inputs, bounds, city):
     import osmium
 
     blocked = set()
+    seen = set()
     counts = Counter()
     roads = []
     places = {}
@@ -147,6 +170,9 @@ def collect(pbf):
         "Liberty Village",
     }
 
+    if city != "TO":
+        display = set()
+
     class Roads(osmium.SimpleHandler):
         def node(self, node):
             tags = node.tags
@@ -163,7 +189,7 @@ def collect(pbf):
                 name = tags.get("name")
                 if name in display and node.location.valid():
                     x, y = round(node.location.x / 10), round(node.location.y / 10)
-                    if BOX[0] <= x <= BOX[2] and BOX[1] <= y <= BOX[3]:
+                    if bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]:
                         places.setdefault(name, [x, y])
             if not access(tags) or (
                 tags.get("barrier")
@@ -184,6 +210,12 @@ def collect(pbf):
         def way(self, way):
             if way.tags.get("highway") not in SPEEDS:
                 return
+            # The two Bay Area extracts overlap. Count a way only once so
+            # shared shape points do not turn into spurious junctions.
+            if len(inputs) > 1:
+                if way.id in seen:
+                    return
+                seen.add(way.id)
             tags = dict(way.tags)
             forward, reverse = directions(tags)
             if not forward and not reverse:
@@ -202,7 +234,7 @@ def collect(pbf):
                 pos = node.location
                 if pos.valid() and node.ref not in blocked:
                     x, y = round(pos.x / 10), round(pos.y / 10)
-                    if BOX[0] <= x <= BOX[2] and BOX[1] <= y <= BOX[3]:
+                    if bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]:
                         if not run or node.ref != run[-1][0]:
                             counts[node.ref] += 1
                             run.append((node.ref, (x, y)))
@@ -213,7 +245,18 @@ def collect(pbf):
             if len(run) > 1:
                 roads.append((run, info))
 
-    Roads().apply_file(str(pbf), locations=True, idx="flex_mem")
+    handler = Roads()
+    if len(inputs) == 1:
+        handler.apply_file(str(inputs[0]), locations=True, idx="flex_mem")
+    else:
+        # Read *all* coordinates and barriers before following any ways.
+        # A way in one extract may reference a point in another.
+        locations = osmium.NodeLocationsForWays(osmium.index.create_map("flex_mem"))
+        locations.ignore_errors()
+        for kind in (osmium.osm.osm_entity_bits.NODE, osmium.osm.osm_entity_bits.WAY):
+            for pbf in inputs:
+                with osmium.io.Reader(str(pbf), kind) as reader:
+                    osmium.apply(reader, locations, handler)
     return roads, counts, places
 
 
@@ -297,11 +340,59 @@ def downtown(keys, arcs, dense, coords):
     raise ValueError("no connected downtown example")
 
 
-def extract():
-    with PBF.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != PBF_SHA:
-            raise ValueError("different Toronto source extract")
-    roads, counts, places = collect(PBF)
+def one_way(city, keys, arcs, dense, coords):
+    # Pick a short named downtown one-way link with a proven longer return.
+    import heapq
+
+    focus = (-73982400, 40754800) if city == "NYC" else (-122408000, 37790000)
+    graph = defaultdict(list)
+    choices = []
+    for u, v in keys:
+        ms, way, level, name, kph, oneway = arcs[u, v]
+        graph[u].append((v, ms))
+        if name and oneway and (v, u) not in arcs and 5000 < ms < 20000:
+            choices.append((metres(coords[u], focus), u, v))
+
+    def cost(a, b):
+        q = [(0, a)]
+        seen = set()
+        while q:
+            d, n = heapq.heappop(q)
+            if n == b:
+                return d
+            if n in seen or d > 180000:
+                continue
+            seen.add(n)
+            for t, w in graph[n]:
+                if t not in seen:
+                    heapq.heappush(q, (d + w, t))
+        return 0
+
+    for _, u, v in sorted(choices):
+        ms, way, _, name, *_ = arcs[u, v]
+        if cost(u, v) == ms and cost(v, u) > 2 * ms:
+            return dict(
+                street=name,
+                nodes=[dense[u], dense[v]],
+                osmNodes=[u, v],
+                forward=[dense[u], dense[v]],
+                osmWays=[way],
+            )
+    raise ValueError("no one-way example")
+
+
+def extract(city):
+    name, bounds, sources = CITIES[city]
+    scratch = PBF.parent if city == "TO" else Path("build/atlas") / name
+    scratch.mkdir(parents=True, exist_ok=True)
+    inputs = []
+    for source, pin in sources.items():
+        path = PBF if city == "TO" else scratch.parent / (source + ".osm.pbf")
+        with path.open("rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != pin:
+                raise ValueError(source)
+        inputs.append(path)
+    roads, counts, places = collect(inputs, bounds, city)
     coords, arcs = network(roads, counts)
     del roads, counts
     ids = largest(arcs)
@@ -315,26 +406,35 @@ def extract():
         "classes.bin": bytes(arcs[k][2] for k in keys),
     }
     info = {
-        "source": PBF_SHA,
-        "bounds": BOX,
+        "source": PBF_SHA if city == "TO" else sources,
+        "bounds": bounds,
         "nodes": len(ids),
         "arcs": len(keys),
         "noReverse": sum((v, u) not in arcs for u, v in keys),
         "excludedNodes": len(coords) - len(ids),
         "files": {k: {"size": len(v), "sha256": sha(v)} for k, v in files.items()},
     }
-    scratch = PBF.parent
     for name, data in files.items():
         (scratch / (name + ".gz")).write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
     info["places"] = dict(sorted(places.items()))
-    info["example"] = downtown(keys, arcs, dense, coords)
+    info["example"] = (
+        downtown(keys, arcs, dense, coords)
+        if city == "TO"
+        else one_way(city, keys, arcs, dense, coords)
+    )
     (scratch / "source.json").write_text(json.dumps(info, indent=2) + "\n")
     print(json.dumps(info), flush=True)
 
 
-def prepare():
+def prepare(city, *, candidate=None):
+    DATA, REGION = directory(city)
+    if candidate is not None:
+        DATA = candidate
     info = json.loads((DATA / "source.json").read_text())
-    if info["source"] != PBF_SHA:
+    if (
+        info["source"] != (PBF_SHA if city == "TO" else CITIES[city][2])
+        or tuple(info["bounds"]) != CITIES[city][1]
+    ):
         raise ValueError("source pin")
     REGION.mkdir(exist_ok=True, parents=True)
     for name in ("graph.bin", "coords.bin", "classes.bin", "osm-ids.bin"):
@@ -349,18 +449,22 @@ def prepare():
 
     example = info["example"]["nodes"]
     pairs = [tuple(example), tuple(reversed(example))]
-    pairs += take_pairs(info["nodes"], "TO", "final", 9998, set(pairs))
+    pairs += take_pairs(info["nodes"], city, "final", 9998, set(pairs))
     stream = b"".join(struct.pack("<II", *p) for p in pairs)
     checks = DATA / "verification.json"
-    if sha(stream) != json.loads(checks.read_text())["pairs"]:
-        raise ValueError("unexpected Toronto trip order")
+    if candidate is None and sha(stream) != json.loads(checks.read_text())["pairs"]:
+        raise ValueError("unexpected trip order")
     (REGION / "final.bin").write_bytes(stream)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["extract"]:
-        extract()
-    elif not sys.argv[1:]:
-        prepare()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", nargs="?", default="prepare", choices=("prepare", "extract"))
+    parser.add_argument("--city", choices=CITIES, default="TO")
+    args = parser.parse_args()
+    if args.action == "extract":
+        extract(args.city)
     else:
-        raise SystemExit("usage: tools/toronto.py [extract]")
+        prepare(args.city)

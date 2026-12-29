@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { loadRouter } from "../demo/router.mjs";
 
 const label = process.argv[2];
-const toronto = label === "TO" ? JSON.parse(readFileSync("data/toronto/verification.json","utf8")) : null;
+const osmDir = {TO:"toronto",NYC:"new-york",SF:"bay-area"}[label];
+const expectedOSM = osmDir ? JSON.parse(readFileSync("data/"+osmDir+"/verification.json","utf8")) : null;
 const title = label === "directed" ? "Synthetic NY" : label;
 const read = name => readFileSync("build/regions/" + label + "/" + name);
 const sha = data => createHash("sha256").update(data).digest("hex");
@@ -14,13 +15,13 @@ const spec = readFileSync("docs/PACKED_VERIFICATION.md","utf8").split("\n");
 const predictions = spec.filter(line => line.startsWith("| " + title + " |"));
 const index = read("roads.ch01"), coordinates = read("roads.co01");
 const fileRow = predictions.find(line => line.includes(sha(index)));
-if (toronto) {
+if (expectedOSM) {
   assert.equal(index.readUInt32LE(172), 1);
-  assert.equal(sha(index), toronto.index);
-  assert.equal(sha(read("bare.ch01")), toronto.bare);
-  assert.equal(sha(coordinates), toronto.coordinates);
-  assert.equal(sha(read("final.bin")), toronto.pairs);
-  assert.equal(sha(read("final.answers")), toronto.answers);
+  assert.equal(sha(index), expectedOSM.index);
+  assert.equal(sha(read("bare.ch01")), expectedOSM.bare);
+  assert.equal(sha(coordinates), expectedOSM.coordinates);
+  assert.equal(sha(read("final.bin")), expectedOSM.pairs);
+  assert.equal(sha(read("final.answers")), expectedOSM.answers);
 } else {
   assert.ok(fileRow && fileRow.includes(sha(read("bare.ch01"))), "check the first differing index section");
 }
@@ -33,7 +34,7 @@ const wrong = Buffer.from(coordinates);
 wrong[16] ^= 1;
 await assert.rejects(loadRouter(module,index,wrong),/failed \(28\)/);
 
-for (const group of label === "directed" || toronto ? ["final"] : ["final","rank"]) {
+for (const group of label === "directed" || expectedOSM ? ["final"] : ["final","rank"]) {
   const pairs = read(group+".bin");
   const output = read(group+".answers");
   let pos = 0, missing = 0, largest = 0n, longest = 0;
@@ -68,12 +69,12 @@ for (const group of label === "directed" || toronto ? ["final"] : ["final","rank
   assert.equal(pos+112,output.length);
   const digest=costs.digest("hex");
   const expected=spec.find(line => line.startsWith("| "+title+" "+group+" |"));
-  if (toronto) {
-    assert.equal(digest,toronto.costs);
-    assert.equal(missing,toronto.unreachable);
+  if (expectedOSM) {
+    assert.equal(digest,expectedOSM.costs);
+    assert.equal(missing,expectedOSM.unreachable);
   } else assert.ok(expected?.includes(digest), "mismatch against frozen Dijkstra costs");
   const values=Array.from({length:14},(_,i)=>Number(output.readBigUInt64LE(pos+8*i)));
-  if (group==="final" && !toronto) {
+  if (group==="final" && !expectedOSM) {
     const expectedWork=predictions.find(line=>line.includes(" / ")).split("|").slice(2,-1)
       .flatMap(cell=>cell.replaceAll(",","").split("/").map(Number));
     assert.deepEqual([longest,values[0],values[7],values[1],values[8],values[10],values[11]],expectedWork);

@@ -1,0 +1,44 @@
+{
+  "BAY-distance": {
+    "accept": false,
+    "control": 0.4829751267809712,
+    "gain": -3.6391511337045213,
+    "repeat": {
+      "accept": false,
+      "control": 0.4034535624949598,
+      "gain": -3.6391511337045213,
+      "wins": 2
+    },
+    "wins": 0
+  },
+  "BAY-path": {
+    "accept": false,
+    "control": 1.501787842669855,
+    "gain": -10.13571869216534,
+    "repeat": {
+      "accept": false,
+      "control": 3.6042762599694633,
+      "gain": -10.13571869216534,
+      "wins": 2
+    },
+    "wins": 1
+  },
+  "NY-distance": {
+    "accept": false,
+    "control": 0.1385681293302632,
+    "gain": -2.428481227840118,
+    "repeat": {
+      "accept": false,
+      "control": 0.43543470898446124,
+      "gain": -2.428481227840118,
+      "wins": 0
+    },
+    "wins": 3
+  },
+  "NY-path": {
+    "accept": false,
+    "control": 0.6734639119935659,
+    "gain": 0.026831231553525736,
+    "wins": 5
+  }
+}

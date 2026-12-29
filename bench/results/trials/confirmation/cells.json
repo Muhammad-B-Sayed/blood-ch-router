@@ -1,0 +1,26 @@
+{
+  "BAY-distance": {
+    "accept": true,
+    "control": 0.3204357926780421,
+    "gain": 5.058927282931136,
+    "wins": 8
+  },
+  "BAY-path": {
+    "accept": false,
+    "control": 1.109392859544145,
+    "gain": 4.635677595281884,
+    "wins": 7
+  },
+  "NY-distance": {
+    "accept": false,
+    "control": 0.2888920988010968,
+    "gain": 2.743153918791308,
+    "wins": 8
+  },
+  "NY-path": {
+    "accept": true,
+    "control": 1.9581980519480569,
+    "gain": 4.829071884697256,
+    "wins": 8
+  }
+}

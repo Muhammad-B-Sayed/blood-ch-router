@@ -1,0 +1,120 @@
+{
+  "BAY": {
+    "A": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 104776,
+        "VmRSS": 104776
+      },
+      "first": {
+        "distance": 31178,
+        "path": 53951
+      },
+      "ns": {
+        "load": 141283856
+      },
+      "residentKiB": {
+        "VmHWM": 104776,
+        "VmRSS": 104776
+      },
+      "snapshotBytes": 63458808
+    },
+    "B": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 104692,
+        "VmRSS": 104692
+      },
+      "first": {
+        "distance": 31930,
+        "path": 54722
+      },
+      "ns": {
+        "load": 145046727
+      },
+      "residentKiB": {
+        "VmHWM": 104692,
+        "VmRSS": 104692
+      },
+      "snapshotBytes": 63458808
+    },
+    "C": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 102212,
+        "VmRSS": 102212
+      },
+      "first": {
+        "distance": 33252,
+        "path": 54212
+      },
+      "ns": {
+        "load": 148212904
+      },
+      "residentKiB": {
+        "VmHWM": 102212,
+        "VmRSS": 102212
+      },
+      "snapshotBytes": 63458808
+    }
+  },
+  "NY": {
+    "A": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 101796,
+        "VmRSS": 101796
+      },
+      "first": {
+        "distance": 64852,
+        "path": 51046
+      },
+      "ns": {
+        "load": 154442193
+      },
+      "residentKiB": {
+        "VmHWM": 101796,
+        "VmRSS": 101796
+      },
+      "snapshotBytes": 65903744
+    },
+    "B": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 101932,
+        "VmRSS": 101932
+      },
+      "first": {
+        "distance": 60573,
+        "path": 55023
+      },
+      "ns": {
+        "load": 150585807
+      },
+      "residentKiB": {
+        "VmHWM": 101932,
+        "VmRSS": 101932
+      },
+      "snapshotBytes": 65903744
+    },
+    "C": {
+      "clockNs": 20,
+      "endKiB": {
+        "VmHWM": 99888,
+        "VmRSS": 99888
+      },
+      "first": {
+        "distance": 61305,
+        "path": 56506
+      },
+      "ns": {
+        "load": 162005225
+      },
+      "residentKiB": {
+        "VmHWM": 99888,
+        "VmRSS": 99888
+      },
+      "snapshotBytes": 65903744
+    }
+  }
+}

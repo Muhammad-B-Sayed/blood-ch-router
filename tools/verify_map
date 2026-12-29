@@ -23,6 +23,10 @@ fi
 gate="$(pwd)/../_coord/gate.py"
 python3 "$gate" status
 exec python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
+  blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
   node demo/build.mjs
-  if [ "$#" = 0 ]; then node tests/map/offline.mjs; fi
+  if [ "$#" = 0 ]; then
+    blood --frozen build wasm_kernel --release --opt 3 --emit cdylib -o build/ch_kernel.so
+    node tests/map/offline.mjs
+  fi
 ' map "$@"

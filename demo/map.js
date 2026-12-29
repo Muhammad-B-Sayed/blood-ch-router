@@ -227,7 +227,11 @@ routeCanvas.onpointermove = e => {
   drag = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: true};
 };
 routeCanvas.onpointerup = e => {
-  if (drag?.id === e.pointerId && !drag.moved) select(e.offsetX, e.offsetY);
+  if (drag?.id !== e.pointerId) return;
+  const click = !drag.moved;
+  drag = null;
+  routeCanvas.classList.remove("dragging");
+  if (click) select(e.offsetX, e.offsetY);
 };
 routeCanvas.onlostpointercapture = e => {
   if (drag?.id === e.pointerId) {
@@ -255,10 +259,12 @@ new ResizeObserver(() => resize()).observe($("viewport"));
 function dispose() {
   clearTimeout(redraw);
   drag = null;
+  routeCanvas.classList.remove("dragging");
   const old = atlas;
   atlas = undefined;
   if (old) {
     old.router.close();
+    overlay.clearRect(0, 0, routeCanvas.width, routeCanvas.height);
     roadCanvas.width = routeCanvas.width = 1;
   }
   $("result").hidden = true;
@@ -271,6 +277,8 @@ function picker(open) {
 }
 function fail(error) {
   dispose();
+  pair = null;
+  setChoice("mapName", "Select .ch01 and .co01 together", false);
   picker(true);
   const messages = {
     26: "The routing workspace is too large.",
@@ -326,6 +334,7 @@ async function choose(e) {
     const {n} = planMemory(header, index.size, coords.size, 16*1024*1024);
     const m = meta.getUint32(16, true);
     const budget = 384*1024*1024 - 16*n - 12*m;
+    if (budget <= 0) throw new RangeError("router memory budget exceeded");
     if (!n) throw new Error("This map has no vertices.");
     planMemory(header, index.size, coords.size, 16*1024*1024, budget);
     const bytes = await index.arrayBuffer(), points = await coords.arrayBuffer();

@@ -7,7 +7,7 @@ python3 "$gate" status
 if [ "$#" = 0 ]; then set -- NY BAY directed; fi
 python3 "$gate" run --project blood-ch-router --profile blood -- sh -ec '
   mkdir -p build
-  blood --frozen build wasm_kernel --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+  blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
 '
 for region in "$@"; do
   case "$region" in NY|BAY|directed) ;; *) echo "unknown region" >&2; exit 2;; esac

@@ -61,7 +61,8 @@ async function load(files, error) {
   assert.equal(await get("viewer").isVisible(), !error, await get("loadStatus").innerText());
   if (error) {
     assert.match(await get("loadStatus").innerText(), error);
-    assert.ok(await page.evaluate(() => !atlas && $("result").hidden && !$("cost").textContent));
+    assert.ok(await page.evaluate(() => !atlas && !pair && $("result").hidden && !$("cost").textContent &&
+      !window.lines.length && !$("mapName").closest("label").classList.contains("ready")));
   }
   assert.ok(await page.evaluate(() => {
     if (!window.prior) return true;
@@ -85,7 +86,11 @@ async function compare(region, queries) {
       [r.distance, r.meeting, r.nodeCount, r.edgeCount].forEach((v,i) => view.setBigUint64(4+i*8, BigInt(v), true));
       bytes.set(new Uint8Array(r.nodes.buffer), 36);
       bytes.set(new Uint8Array(r.edges.buffer), 36+r.nodes.byteLength);
-      chunks.push(btoa(String.fromCharCode(...bytes)));
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 4096) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 4096));
+      }
+      chunks.push(btoa(binary));
     }
     return chunks;
   }, queries);
@@ -140,7 +145,7 @@ async function regionTest(region) {
   const fd = openSync(root+"final.answers","r");
   const read = readSync(fd,native);
   closeSync(fd);
-  let at = 0, chosen;
+  let at = 0, chosen, reachable;
   for (let i = 0; i < 128; i++) {
     const distance = native.readBigUInt64LE(at), meeting = native.readUInt32LE(at+8);
     const n = native.readUInt32LE(at+12), end = at+16+4*(n+Math.max(0,n-1));
@@ -151,6 +156,9 @@ async function regionTest(region) {
     assert.equal(a.readBigUInt64LE(12),BigInt(meeting));
     assert.equal(a.readBigUInt64LE(20),BigInt(n));
     assert.ok(a.subarray(36).equals(native.subarray(at+16,end)));
+    if (region === "directed" && !reachable && n > 80 && queries[i].every(nearest)) {
+      reachable = {pair:queries[i],distance};
+    }
     if (!chosen && (region === "directed" ? !n : n > 80) && queries[i].every(nearest)) {
       chosen = {pair:queries[i], distance, n, nodes:Array.from({length:n}, (_,j) => native.readUInt32LE(at+16+4*j))};
     }
@@ -205,6 +213,17 @@ async function regionTest(region) {
   assert.equal(await get("segments").innerText(),"0 segments");
   await click("clear");
   assert.ok(await get("clear").isDisabled());
+  if (region === "directed") {
+    const [u,v] = reachable.pair;
+    await selectNode(u);
+    await selectNode(v);
+    assert.equal(await get("cost").innerText(), reachable.distance.toLocaleString("en-US"));
+    const other = await page.evaluate(([a,b]) => atlas.router.route(b,a).distance.toString(), [u,v]);
+    assert.notEqual(other,reachable.distance.toString());
+    await click("reverse");
+    if (other === "18446744073709551615") assert.match(await get("hint").innerText(),/Unreachable/);
+    else assert.equal(await get("cost").innerText(), BigInt(other).toLocaleString("en-US"));
+  }
 }
 
 try {
@@ -240,10 +259,26 @@ try {
   const chain = () => [fixture("chain.ch01"), fixture("chain.co01")];
   const bad = chain();
   bad[0].buffer[200] ^= 1;
+  await load(chain());
+  async function activeTrip() {
+    const {width,height,x,y} = await get("route").boundingBox();
+    const {point} = projection(fixture("chain.co01").buffer,width,height);
+    for (const id of [0,3]) {
+      const [px,py] = point(id);
+      await page.mouse.click(x+px,y+py);
+    }
+    assert.equal(await get("cost").innerText(),"8,589,934,591");
+    assert.equal(await page.evaluate(() => window.lines.length),4);
+  }
+  await activeTrip();
   await load(bad, /checksum/);
+  await get("engine").setInputFiles(modulePath);
+  await page.waitForFunction(() => !$("engine").disabled && !!engine);
+  assert.equal(await get("loadStatus").innerText(),"The map opens once both steps are complete.");
   await load(chain());
   const wrong = chain();
   wrong[1].buffer[48] ^= 1;
+  await activeTrip();
   await load(wrong, /do not match/);
   await load(chain());
   const replay = await compare("chain", [[0,3],[3,0],[1,1],[4,1],[1,4],[4,4],[0,3]]);

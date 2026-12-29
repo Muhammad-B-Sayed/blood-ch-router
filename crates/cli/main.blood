@@ -3,8 +3,11 @@ namespace cli
 pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, graph_csr.Error, ch_prep.Error, ch_query.Error, ch_format.FileError } {
     let args = std.os.args()
     if args.len() != 0 {
-        if args.len() == 2 && args[0] == "prepare" { return prepare_region(args[1])? }
-        std.sys.Stdio.write_out(std.bytes.of_str("Usage: blood-ch-router [prepare DIRECTORY]\n"))?
+        if args.len() == 2 && args[0] == "prepare" { return prepare_region(args[1],0)? }
+        if args.len() == 3 && args[0] == "prepare" && args[1] == "--milliseconds" {
+            return prepare_region(args[2],1)?
+        }
+        std.sys.Stdio.write_out(std.bytes.of_str("Usage: blood-ch-router [prepare [--milliseconds] DIRECTORY]\n"))?
         fail ch_format.FileError.Header
     }
     let edges = [

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run from an ordinary shell on the shared host. No public deployment.
+set -eu
+cd "$(dirname "$0")/.."
+case "$*" in
+  "") ;;
+  --verify) . ./tools/playwright_path ;;
+  *) echo "usage: tools/build_web [--verify]" >&2; exit 2 ;;
+esac
+gate="$(pwd)/../_coord/gate.py"
+python3 "$gate" status
+exec python3 "$gate" run --project blood-ch-router --timeout 14400 --profile blood -- sh tools/web_stage "$@"

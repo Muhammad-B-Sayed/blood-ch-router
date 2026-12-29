@@ -1,6 +1,12 @@
 # blood-ch-router
 
-Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare the road network once, then ask for a cost or the full route in native code or an offline browser. The route lists the original directed edges, even when the search used shortcuts.
+Find an exact shortest route on a directed road graph in Blood 0.0.25. Prepare the road network once, then ask for a cost or the full route in native code or a browser. The route lists the original directed edges, even when the search used shortcuts.
+
+## Try the web demo
+
+Run `./tools/build_web --verify` to build and test a static site in `build/web-demo/`. It opens on Toronto. Use **Try a one-way street**, then reverse the route to see the detour. Switch to New York or Bay Area without reloading the page. See the [web build and preview instructions](docs/WEB.md).
+
+Toronto uses a [pinned road network](data/toronto/README.md) from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Driving times estimate travel at fixed speeds. The historical DIMACS maps use relative scores.
 
 ## Try the offline map
 
@@ -11,7 +17,7 @@ With the pinned Blood toolchain and Node on the shared Linux host, run these com
 ./tools/verify_map --build-only
 ```
 
-Open `build/map.html` directly in Chromium. Select `build/ch_kernel.wasm`, then select `roads.ch01` and `roads.co01` together from `build/regions/NY`. Click two points on the map. Drag to pan, scroll to zoom, or reverse the route to try the other direction. Substitute `BAY` for the Bay Area. The first preparation may download the [pinned DIMACS inputs](docs/REGIONS.md). Once built, the page needs no server or map service.
+Open `build/map.html` directly in Chromium. Select `build/ch_kernel.wasm`, then select `roads.ch01` and `roads.co01` together from `build/regions/NY`. Click two points on the map. Drag to pan, scroll to zoom, or reverse the route to try the other direction. Substitute `BAY` for the Bay Area or `TO` for Toronto. The first preparation may download the [pinned DIMACS inputs](docs/REGIONS.md). Once built, the page needs no server or map service.
 
 The map shows the cost in the source data's units. It cannot give an arrival time. The timer repeats the selected query with a warm cache. See the [browser checks](docs/MAP.md) for file validation, route comparisons and timer limits.
 
@@ -51,7 +57,7 @@ Both engines precompute lists of reachable hubs for every vertex. Blood also pre
 
 ### What the results cover
 
-The real graphs happen to have an equal-cost reverse for every arc. A separate synthetic graph tests one-way streets and unreachable pairs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
+Both DIMACS benchmark graphs have an equal-cost reverse for every arc. We used Toronto and a synthetic New York graph to test one-way streets and unreachable pairs outside the timed runs. Each program had to reproduce Dijkstra costs and supply valid paths before timing. Rodeapps returns nodes alone. No comparable standalone distance call qualified for that row or stock fast_paths.
 
 New York needed 20.23 seconds to contract and 0.29 seconds to pack. Building the optional hub index then took another 4.67 seconds including loading and validation. The Bay Area took 9.27 seconds to contract, 0.29 seconds to pack and another 3.36 seconds for hub labels. The Bay Area snapshots take 63 MB packed or 711 MB with hub labels. These are decimal file sizes. See [memory, first calls, means, tails and trip lengths](docs/MEASUREMENTS.md) for all engines.
 
@@ -83,7 +89,7 @@ The DIMACS networks use integer travel-time scores without a reliable conversion
 
 Run `./tools/verify` from a normal shell on the shared host. It checks load, obtains the coordinator's Blood slot, then checks the workspace, runs native tests, builds and runs the CLI, checks the kernel's dependencies and loads the zero-import WebAssembly build in Node. The wrapper already uses the coordinator. Do not wrap it a second time.
 
-For the full offline browser check, run `./tools/verify`, `./tools/verify_regions` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
+For the full offline browser check, run `./tools/verify`, `./tools/verify_regions NY BAY directed TO` and `./tools/verify_map` in order. The [setup notes](docs/MAP.md#verify-offline) list the needed browser and Playwright versions. The [verification design](docs/PACKED_VERIFICATION.md) specifies which cases must agree across native and browser code.
 
 Run `./tools/check_faults` to exercise the test suite against temporary copies with a deliberately broken rule. Each case runs the original test first and requires an assertion failure after the change. The checkout stays untouched.
 

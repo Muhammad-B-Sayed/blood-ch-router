@@ -1,0 +1,150 @@
+"""Check the Canadian road profile, pinned bytes and an independent raw edge search."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from toronto import DATA, REGION, access, directions, network, sha, speed
+
+INF = 2**64 - 1
+
+
+def profile():
+    road = {"highway": "residential"}
+    assert directions(road) == (True, True)
+    for flag in ("yes", "true", "1"):
+        assert directions(dict(road, oneway=flag)) == (True, False)
+    assert directions(dict(road, oneway="-1")) == (False, True)
+    assert directions(dict(road, oneway="reversible")) == (False, False)
+    assert directions(dict(road, junction="roundabout")) == (True, False)
+    assert directions(dict(road, junction="roundabout", oneway="no")) == (True, True)
+    assert directions(dict(road, oneway="no", **{"motor_vehicle:backward": "no"})) == (True, False)
+    assert directions(dict(road, access="private")) == (False, False)
+    assert not access({"vehicle": "no"})
+    assert directions({"highway": "motorway"}) == (True, False)
+    assert directions({"highway": "footway"}) == (False, False)
+    assert speed(dict(road, maxspeed="30 mph"), "forward") == 30 * 1.609344
+    rules = dict(road, maxspeed="40", **{"maxspeed:forward": "50 km/h"})
+    assert speed(rules, "forward") == 50 and speed(rules, "backward") == 40
+    # Collinear internal shape point collapses, but a shared intersection cannot.
+    points = [(i, (0, 100 * i)) for i in range(4)]
+    ways = [(points, (7, "A", 1, 40, 0)), (points, (8, "B", 0, 20, 0))]
+    _, arcs = network(ways, {0: 1, 1: 1, 2: 2, 3: 1})
+    assert list(arcs) == [(0, 2), (2, 3)] and arcs[0, 2][0] == 2002 and arcs[0, 2][1] == 7
+    print("Toronto road profile passed")
+
+
+def oracle():
+    # Convert the frozen directed input to the challenge format. Reuse the
+    # independent C++ Dijkstra, which knows nothing about hierarchical routing.
+    graph = (REGION / "graph.bin").read_bytes()
+    n, m = struct.unpack_from("<II", graph)
+    queries = list(struct.iter_unpack("<II", (REGION / "final.bin").read_bytes()))
+    assert len(queries) == len(set(queries)) == 10000 and all(u != v for u, v in queries)
+    assert queries[0] == queries[1][::-1]
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        with (base / "roads.gr").open("w") as f:
+            print("p sp", n, m, file=f)
+            for u, v, w in struct.iter_unpack("<III", memoryview(graph)[8:]):
+                print("a", u + 1, v + 1, w, file=f)
+        subprocess.run(
+            ["c++", "-O3", "-std=c++17", "tests/packed/raw_check.cpp", "-o", base / "raw"],
+            check=True,
+        )
+        run = subprocess.run(
+            [base / "raw", base / "roads.gr", "TO", "pairs"],
+            text=True,
+            check=True,
+            input="".join(f"{a} {b}\n" for a, b in queries),
+            stdout=subprocess.PIPE,
+        )
+        rows = [tuple(map(int, line.split())) for line in run.stdout.splitlines()]
+        assert [(a, b) for a, b, _ in rows] == queries
+        data = b"".join(struct.pack("<Q", d) for _, _, d in rows)
+        (REGION / "oracle.bin").write_bytes(data)
+        print(
+            "Raw directed Dijkstra",
+            sha(data),
+            "unreachable",
+            sum(d == INF for _, _, d in rows),
+            rows[:2],
+        )
+
+
+def evidence():
+    def digest(name):
+        with (REGION / name).open("rb") as f:
+            return hashlib.file_digest(f, "sha256").hexdigest()
+
+    with (REGION / "roads.ch01").open("rb") as f:
+        header = f.read(192)
+    assert struct.unpack_from("<I", header, 172)[0] == 1
+    spec = json.loads((DATA / "source.json").read_text())
+    answers = (REGION / "final.answers").read_bytes()
+    raw = (REGION / "oracle.bin").read_bytes()
+    pairs = (REGION / "final.bin").read_bytes()
+    assert len(raw) == len(pairs) == 80000
+    pos = 0
+    missing = 0
+    routes = []
+    for i in range(10000):
+        d, meet, count = struct.unpack_from("<QII", answers, pos)
+        assert d == struct.unpack_from("<Q", raw, i * 8)[0]
+        assert bool(count) == (d != INF)
+        missing += int(not count)
+        if i < 2:
+            nodes = struct.unpack_from(f"<{count}I", answers, pos + 16)
+            assert (nodes[0], nodes[-1]) == struct.unpack_from("<II", pairs, i * 8)
+            routes.append({"ms": d, "segments": len(nodes) - 1, "nodes": nodes})
+        pos += 16 + 4 * (count + max(0, count - 1))
+    assert pos + 112 == len(answers)
+    outbound = routes[0]["nodes"]
+    assert [outbound[0], outbound[-1]] == spec["example"]["nodes"]
+    assert list(outbound) == spec["example"]["forward"]
+    ids = (REGION / "osm-ids.bin").read_bytes()
+    assert [struct.unpack_from("<Q", ids, i * 8)[0] for i in (outbound[0], outbound[-1])] == spec[
+        "example"
+    ]["osmNodes"]
+    assert routes[0]["ms"] < routes[1]["ms"] < INF
+    assert routes[0]["nodes"] != routes[1]["nodes"][::-1]
+    graph = (REGION / "graph.bin").read_bytes()
+    n, m = struct.unpack_from("<II", graph)
+    edges = {(u, v): w for u, v, w in struct.iter_unpack("<III", memoryview(graph)[8:])}
+    assert n == spec["nodes"] and m == len(edges) == spec["arcs"]
+    assert sum((v, u) not in edges for u, v in edges) == spec["noReverse"]
+    for route in routes:
+        nodes = route["nodes"]
+        assert sum(edges[p, q] for p, q in zip(nodes, nodes[1:])) == route["ms"]
+    assert all((v, u) not in edges for u, v in zip(outbound, outbound[1:]))
+    result = {
+        "index": digest("roads.ch01"),
+        "bare": digest("bare.ch01"),
+        "coordinates": digest("roads.co01"),
+        "identity": header[104:136].hex(),
+        "pairs": sha(pairs),
+        "costs": sha(raw),
+        "answers": sha(answers),
+        "unreachable": missing,
+        "example": [{k: v for k, v in r.items() if k != "nodes"} for r in routes],
+    }
+    print("Example nodes", routes[0]["nodes"], routes[1]["nodes"])
+    print(json.dumps(result, indent=2))
+    pin = DATA / "verification.json"
+    assert result == json.loads(pin.read_text()), "Toronto release differs"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--oracle", action="store_true")
+    args = parser.parse_args()
+    profile()
+    if args.oracle:
+        oracle()
+    evidence()

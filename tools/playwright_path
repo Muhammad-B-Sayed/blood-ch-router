@@ -1,0 +1,10 @@
+# Source this file from the repository root. Use local packages only.
+export NODE_PATH="$PWD/build/map-tools/node_modules${NODE_PATH:+:$NODE_PATH}"
+if ! node -e 'require.resolve("playwright")' 2>/dev/null; then
+  for pw in "${npm_config_cache:-$HOME/.npm}"/_npx/*/node_modules/playwright; do
+    if [ -f "$pw/package.json" ] && grep -q '"version": "1.65.1"' "$pw/package.json"; then
+      export NODE_PATH="${pw%/playwright}:$NODE_PATH"
+      break
+    fi
+  done
+fi

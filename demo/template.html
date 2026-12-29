@@ -21,6 +21,7 @@
   <button id="change" hidden>Open files</button>
 </header>
 <main id="stage">
+  <!-- loading -->
   <section id="welcome" aria-labelledby="begin">
     <div class="cover" aria-hidden="true">
       <svg viewBox="0 0 330 420" preserveAspectRatio="xMidYMid slice">
@@ -60,6 +61,11 @@
     <div id="viewport">
       <canvas id="roads" aria-hidden="true"></canvas>
       <canvas id="route" tabindex="0" aria-label="Select two road points. Drag to pan, use the wheel to zoom, or use arrow keys and plus or minus."></canvas>
+      <div id="credit" hidden>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
+        <!-- download -->
+      </div>
       <div id="controls">
         <button id="plus" aria-label="Zoom in" title="Zoom in">+</button>
         <button id="minus" aria-label="Zoom out" title="Zoom out">−</button>
@@ -88,11 +94,12 @@
             <p id="timing"></p>
           </div>
         </div>
+        <button id="example" hidden>Try a one-way street</button>
         <button id="clear" disabled>Clear route</button>
       </div>
       <div class="details">
         <span id="size"></span>
-        <p>Historical data may omit roads and bridges. No live traffic or turn restrictions.</p>
+        <p id="limits">Historical data may omit roads and bridges. No live traffic or turn restrictions.</p>
       </div>
     </aside>
   </section>

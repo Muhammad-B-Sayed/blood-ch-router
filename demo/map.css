@@ -170,3 +170,21 @@ strong { font-size: 26px; line-height: 1.25; letter-spacing: -.04em; overflow-wr
 @media (max-width: 360px) {
   .step { display: none }
 }
+#credit {
+  display: flex;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 4px 9px;
+  gap: 10px;
+  font-size: 11px;
+  background: #fffef9ef;
+  border-radius: 7px 0 0 0;
+}
+#credit a { color: var(--ink); text-underline-offset: 2px }
+#example { width: 100%; background: var(--ink); color: white; margin-bottom: 8px }
+#example:not(:disabled):hover { background: #226253 }
+@media(max-width: 780px) {
+  #credit { font-size: 10px; gap: 6px }
+  #example, #clear { padding: 7px; font-size: 13px }
+}

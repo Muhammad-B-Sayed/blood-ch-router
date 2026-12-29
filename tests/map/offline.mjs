@@ -1,7 +1,7 @@
 // Playwright drives an unmodified file:// document. Node never loads the router.
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
-import {closeSync, openSync, readFileSync, readSync, statSync} from "node:fs";
+import {compare} from "./parity.mjs";
+import {existsSync, closeSync, openSync, readFileSync, readSync, statSync} from "node:fs";
 import {createRequire} from "node:module";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -72,34 +72,6 @@ async function load(files, error) {
   }), "old handle still usable");
 }
 
-// Independent packing of the public result. Include status, all four u64
-// header words, then the exact node and edge byte strings in native order.
-async function compare(region, queries) {
-  const native = execFileSync("python3", ["tests/map/native.py", region], {maxBuffer: 8*1024*1024});
-  const returned = await page.evaluate(pairs => {
-    const chunks = [];
-    for (const [src,dst] of pairs) for (let flags = 0; flags < 4; flags++) {
-      const r = atlas.router.route(src, dst, {stall: !!(flags&1), distanceOnly: !!(flags&2)});
-      const bytes = new Uint8Array(36 + r.nodes.byteLength + r.edges.byteLength);
-      const view = new DataView(bytes.buffer);
-      view.setUint32(0, r.status, true);
-      [r.distance, r.meeting, r.nodeCount, r.edgeCount].forEach((v,i) => view.setBigUint64(4+i*8, BigInt(v), true));
-      bytes.set(new Uint8Array(r.nodes.buffer), 36);
-      bytes.set(new Uint8Array(r.edges.buffer), 36+r.nodes.byteLength);
-      let binary = "";
-      for (let offset = 0; offset < bytes.length; offset += 4096) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 4096));
-      }
-      chunks.push(btoa(binary));
-    }
-    return chunks;
-  }, queries);
-  const actual = Buffer.concat(returned.map(s => Buffer.from(s,"base64")));
-  assert.ok(native.equals(actual), region + " browser/native status or route mismatch");
-  console.log(region, queries.length*4, "native/browser calls,", actual.length, "result bytes");
-  return returned;
-}
-
 function projection(coords, width, height) {
   let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
   for (let i = 48; i < coords.length; i += 8) {
@@ -137,7 +109,7 @@ async function regionTest(region) {
   const coords = readFileSync(root+"roads.co01");
   console.log(region, "CH01", statSync(root+"roads.ch01").size, "CO01", coords.length);
   await load([root+"roads.ch01", root+"roads.co01"]);
-  const answers = await compare(region, queries);
+  const answers = await compare(page, region, queries);
   const {width,height,x,y} = await get("route").boundingBox();
   const {point,nearest} = projection(coords, width, height);
   assert.equal(await get("route").evaluate(c => c.width), Math.floor(width*2));
@@ -255,6 +227,20 @@ try {
   await get("engine").setInputFiles(modulePath);
   await page.locator("label.ready #wasmName").waitFor();
   await load([fixture("chain.ch01")], /one CH01/);
+  if (existsSync("build/regions/TO/roads.ch01")) {
+    await load(["build/regions/TO/roads.ch01","build/regions/TO/roads.co01"]);
+    assert.equal(await get("region").innerText(),"Toronto");
+    assert.ok(await get("credit").isVisible());
+    const pairs=readFileSync("build/regions/TO/final.bin");
+    const queries=Array.from({length:128},(_,i)=>[pairs.readUInt32LE(8*i),pairs.readUInt32LE(8*i+4)]);
+    await compare(page,"TO",queries);
+    await click("example");
+    const cost=await get("cost").innerText();
+    await click("reverse");
+    assert.notEqual(await get("cost").innerText(),cost);
+    await click("clear");
+    console.log("Toronto offline example and reverse passed");
+  }
   for (const label of ["NY","BAY","directed"]) await regionTest(label);
   const chain = () => [fixture("chain.ch01"), fixture("chain.co01")];
   const bad = chain();
@@ -281,7 +267,7 @@ try {
   await activeTrip();
   await load(wrong, /do not match/);
   await load(chain());
-  const replay = await compare("chain", [[0,3],[3,0],[1,1],[4,1],[1,4],[4,4],[0,3]]);
+  const replay = await compare(page, "chain", [[0,3],[3,0],[1,1],[4,1],[1,4],[4,4],[0,3]]);
   assert.deepEqual(replay.map(s => Buffer.from(s, "base64").readUInt32LE()),
     [1,2,1,3,3,3,1].flatMap(code => Array(4).fill(code)));
   const clock = await page.evaluate(() => {

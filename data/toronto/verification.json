@@ -1,0 +1,20 @@
+{
+  "index": "58e1c05ebd9cd787cc83344d81f448d875ada15c89bf3ccce0cabfe79b4a98b5",
+  "bare": "6662813d6151a92f57ee380d8c2e3dd94af3449eb35294221dea74cd3cdba9b0",
+  "coordinates": "c5b3d6299894822c5a3157fce88c9f8ef3ee1de6c8907ea43197b0b35f1c272f",
+  "identity": "6dff2f42b7ff0b231100e213918dbdbdb39fe9c43bacf6c9405d67b360b3f093",
+  "pairs": "30f198200a209b1bc9c08d5b97bb76330937b08c133c547d4458a5a110d591a9",
+  "costs": "0b3f73923e3ba3423b78c3fc86f1ba23789ad9b620eb5357a0047ae06f4eadf3",
+  "answers": "40c0d45ec9f48ddedebe77de54614d9258430331ec4faac908cd991527ddb7e2",
+  "unreachable": 72,
+  "example": [
+    {
+      "ms": 80963,
+      "segments": 9
+    },
+    {
+      "ms": 109902,
+      "segments": 12
+    }
+  ]
+}

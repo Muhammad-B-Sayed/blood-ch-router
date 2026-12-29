@@ -1,0 +1,43 @@
+
+#regions {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #edf1eb;
+}
+#regions button { border: none; padding: 8px 15px }
+#regions button[aria-pressed=true] { color: white; background: #114940; box-shadow: 0 1px 3px #163d3726 }
+#regions button:disabled { opacity: .74 }
+#loading { min-height: 100%; display: grid; place-items: center }
+#loading > div {
+  width: min(380px, 100% - 36px);
+  box-sizing: border-box;
+  background: var(--paper);
+  padding: 30px;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+#loadTitle { font-size: 28px }
+#progress { height: 7px; width: 100%; margin: 20px 0 12px; accent-color: var(--ink) }
+#progress::-webkit-progress-bar { background: #e4ede6; border-radius: 8px }
+#progress::-webkit-progress-value { background: var(--ink); border-radius: 8px }
+#phase { color: var(--muted); font-size: 14px }
+#loading button { margin: 18px 4px 0 0 }
+#retry { background: var(--ink); color: white }
+header { gap: 16px }
+@media(min-width: 960px) {
+  #regions { position: absolute; left: 50%; transform: translateX(-50%) }
+}
+@media(max-width: 959px) {
+  .brand, #zoom { display:none }
+}
+@media(max-width: 695px) {
+  header { flex-wrap: wrap; gap: 9px }
+  #regions { order: 1; width: 100% }
+  #regions button { flex: 1; padding: 8px 4px; font-size: 13px }
+  #viewer { min-height: 485px }
+  aside { height: clamp(225px, 38dvh, 320px) }
+}
+.notice { font-size: 12px; color: var(--muted) }

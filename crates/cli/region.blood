@@ -24,12 +24,12 @@ priv fn read_graph(dir: str) -> graph_csr.CsrGraph needs { std.sys.Fs } fails { 
     move g
 }
 
-priv fn prepare_region(dir: str) needs { std.sys.Stdio, std.sys.Fs }
+priv fn prepare_region(dir: str, milliseconds: u32) needs { std.sys.Stdio, std.sys.Fs }
     fails { std.sys.IoError, graph_csr.Error, ch_prep.Error, ch_format.FileError } {
     let g = read_graph(dir)?
     let built = ch_prep.build(g,ch_prep.Options {},[])?
     let coordinates = std.sys.Fs.read(std.path.join(dir,"coords.bin"))?
-    let files = ch_prep.pack(built.index.view_of(),coordinates,ch_prep.PackOptions { coordinates: true })?
+    let files = ch_prep.pack(built.index.view_of(),coordinates,ch_prep.PackOptions { coordinates: true, milliseconds })?
     std.sys.Fs.write(std.path.join(dir,"roads.ch01"),files.index)?
     std.sys.Fs.write(std.path.join(dir,"roads.co01"),files.coordinates)?
     let report = "nodes=${g.node_count()} originals=${g.edges().len()} shortcuts=${built.stats.shortcuts} depth=${built.stats.max_depth} index_bytes=${files.index.len()}\n"

@@ -36,6 +36,9 @@ else:
     with (root / "final.bin").open("rb") as f:
         queries = list(struct.iter_unpack("<II", f.read(128 * 8)))
     assert len(queries) == 128
+    if len(sys.argv) > 2:
+        source,target = map(int,sys.argv[2:])
+        queries = [(source,target),(target,source)]
 
 n, m, a = struct.unpack_from("<III", data, 12)
 assert call(lib.ch_validate_packed, data, len(data), points, len(points), data, 0, len(data), 4*a) == 1

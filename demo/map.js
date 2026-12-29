@@ -25,7 +25,8 @@ function project(coords, n) {
     x[i] = (x[i] - (west + east)/2) * cosine;
     y[i] = middle - y[i];
   }
-  return {x, y, width: (east-west)*cosine, height: north-south};
+  return {x, y, width: (east-west)*cosine, height: north-south,
+    projectPoint: ([lon,lat]) => [(lon-(west+east)/2)*cosine,middle-lat]};
 }
 
 function measure(route, now = () => performance.now()) {
@@ -60,6 +61,8 @@ function resize(reset = false) {
   const {width: w, height: h} = routeCanvas.getBoundingClientRect();
   if (!w || !h) return;
   const ratio = Math.min(devicePixelRatio, Math.sqrt(8000000/(w*h)), 8192/w, 8192/h);
+  if (!reset && w===a.w && h===a.h && a.ratio===ratio) return;
+  a.ratio = ratio;
   for (const canvas of [roadCanvas, routeCanvas]) {
     canvas.width = Math.floor(w*ratio);
     canvas.height = Math.floor(h*ratio);
@@ -85,21 +88,26 @@ function drawRoads() {
   roadCanvas.style.transform = "";
   atlas.cache = {left, top, scale};
   road.clearRect(0, 0, w, h);
-  road.strokeStyle = "#608980";
-  road.lineWidth = Math.min(2.8, .6 + .16 * Math.log2(zoom));
-  road.beginPath();
-  let count = 0;
-  for (let i = 0; i < rows.length; i += 3) {
-    const u = rows[i], v = rows[i+1];
-    const ax = x[u]*scale+left, bx = x[v]*scale+left;
-    if (Math.max(ax,bx) < -2 || Math.min(ax,bx) > w+2) continue;
-    const ay = y[u]*scale+top, by = y[v]*scale+top;
-    if (Math.max(ay,by) < -2 || Math.min(ay,by) > h+2) continue;
-    road.moveTo(ax, ay);
-    road.lineTo(bx, by);
-    if (++count % 4096 === 0) { road.stroke(); road.beginPath(); }
+  for (let level = 0; level <= (atlas.classes ? 2 : 0); level++) {
+    const ink = ["#77998c", "#396f64", "#174b45"];
+    road.strokeStyle = atlas.classes ? ink[level] : "#608980";
+    road.lineWidth = Math.min(3.6, .6 + level*.48 + .16 * Math.log2(zoom));
+    road.beginPath();
+    let count = 0;
+    for (let i = 0; i < rows.length; i += 3) {
+      if (atlas.classes && atlas.classes[i/3] !== level) continue;
+      const u = rows[i], v = rows[i+1];
+      const ax = x[u]*scale+left, bx = x[v]*scale+left;
+      if (Math.max(ax,bx) < -2 || Math.min(ax,bx) > w+2) continue;
+      const ay = y[u]*scale+top, by = y[v]*scale+top;
+      if (Math.max(ay,by) < -2 || Math.min(ay,by) > h+2) continue;
+      road.moveTo(ax, ay);
+      road.lineTo(bx, by);
+      if (++count % 4096 === 0) { road.stroke(); road.beginPath(); }
+    }
+    road.stroke();
   }
-  road.stroke();
+  if (atlas.toronto) drawPlaceNames();
   // Isolated vertices and tiny fixtures still need a visible selection target.
   if (x.length < 1024) {
     road.fillStyle = road.strokeStyle;
@@ -110,6 +118,33 @@ function drawRoads() {
     }
   }
   drawTrip();
+}
+
+function drawPlaceNames() {
+  const {scale,left,top,zoom,w,h,projectPoint} = atlas;
+  const main = ["Toronto","Scarborough","Etobicoke","North York","Mississauga","Markham","Vaughan"];
+  const placed = [];
+  road.save();
+  road.textAlign = "center";
+  road.textBaseline = "middle";
+  road.lineJoin = "round";
+  road.lineWidth = 4;
+  road.strokeStyle = "#fffef9ef";
+  road.fillStyle = "#224e46";
+  for (const name of new Set([...main,...Object.keys(kernel.places)])) {
+    const major = main.includes(name);
+    if (!kernel.places[name] || (!major && zoom < 2.4) || (major && zoom > 9)) continue;
+    const [x,y] = projectPoint(kernel.places[name]);
+    const u = x*scale+left, v = y*scale+top;
+    road.font = major ? "650 13px system-ui" : "550 12px system-ui";
+    const pad = road.measureText(name).width/2+7;
+    if (u<pad || u>w-pad || v<15 || v>h-30 || (u>w-80-pad && v<175)) continue;
+    if (placed.some(([a,b,r]) => Math.abs(a-u)<r+pad && Math.abs(b-v)<24)) continue;
+    road.strokeText(name,u,v);
+    road.fillText(name,u,v);
+    placed.push([u,v,pad]);
+  }
+  road.restore();
 }
 
 function drawTrip() {
@@ -169,6 +204,12 @@ function hint(text, alert = false) {
   $("hint").classList.toggle("alert", alert);
 }
 
+function duration(ms) {
+  const s = (ms + 500n) / 1000n;
+  if (s === 0n) return ms ? "<1 s" : "0 s";
+  return (s >= 60n ? number(s / 60n) + " min " : "") + number(s % 60n) + " s";
+}
+
 function trip(start, end) {
   const a = atlas;
   Object.assign(a, {start, end, nodes: undefined});
@@ -177,6 +218,7 @@ function trip(start, end) {
   $("clear").disabled = start == null;
   $("reverse").disabled = end == null;
   $("result").hidden = end == null;
+  $("example").hidden = !a.toronto || start != null;
   if (end == null) {
     hint(start == null ? "Click near a road to start. Drag to pan, scroll to zoom." : "Choose a second point on the map.");
   } else {
@@ -185,13 +227,17 @@ function trip(start, end) {
       const found = result.status === 1;
       a.nodes = result.nodes;
       $("total").hidden = !found;
-      $("cost").textContent = found ? number(result.distance) : "";
-      $("unit").textContent = a.dimacs ? "DIMACS cost units" : "cost units";
+      $("cost").textContent = !found ? "" : a.toronto ? duration(result.distance) : number(result.distance);
+      $("unit").textContent = a.toronto ? "estimated drive" : a.dimacs ? "DIMACS cost units" : "cost units";
       $("segments").textContent = found ? number(result.edgeCount) +
         (result.edgeCount === 1 ? " segment" : " segments") +
         (a.unit ? " · " + number(result.distance * BigInt(a.unit)) + " ms travel time" : "") : "";
       $("timing").textContent = text;
-      hint(found ? "" : "Unreachable. No route connects these points in this direction.", !found);
+      const example = a.toronto && [start,end].every(id => kernel.example.nodes.includes(id)) && start !== end;
+      const info = example ? (start === kernel.example.nodes[0] ?
+        kernel.example.street + " runs one way here. Reverse the trip to see the detour." :
+        "The one-way street forces a different route back.") : "";
+      hint(found ? info : "Unreachable. No route connects these points in this direction.", !found);
     } catch (error) {
       fail(error);
       return;
@@ -199,6 +245,32 @@ function trip(start, end) {
   }
   drawTrip();
 }
+
+// Fit both directions so swapping the endpoints keeps the whole detour visible.
+$("example").onclick = () => {
+  const a = atlas;
+  if (!a?.toronto) return;
+  try {
+    const [u,v] = kernel.example.nodes;
+    const paths = [a.router.route(u,v), a.router.route(v,u)];
+    let x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+    for (const path of paths) {
+      if (path.status !== 1) throw new Error("One-way example unavailable");
+      for (const id of path.nodes) {
+        x0=Math.min(x0,a.x[id]); x1=Math.max(x1,a.x[id]);
+        y0=Math.min(y0,a.y[id]); y1=Math.max(y1,a.y[id]);
+      }
+    }
+    const base = a.scale/a.zoom;
+    const fit = Math.min((a.w-150)/Math.max(x1-x0,1),(a.h-100)/Math.max(y1-y0,1));
+    a.zoom = Math.min(512,Math.max(1,fit/base));
+    a.scale = base*a.zoom;
+    a.left = (a.w-(x0+x1)*a.scale)/2;
+    a.top = (a.h-(y0+y1)*a.scale)/2;
+    drawRoads();
+    trip(u,v);
+  } catch (error) { fail(error); }
+};
 
 function select(mx, my) {
   const {x, y, scale, left, top, start, end} = atlas;
@@ -267,10 +339,14 @@ function dispose() {
     overlay.clearRect(0, 0, routeCanvas.width, routeCanvas.height);
     roadCanvas.width = routeCanvas.width = 1;
   }
-  $("result").hidden = true;
+  $("result").hidden = $("credit").hidden = $("example").hidden = true;
   for (const id of ["cost", "timing", "segments", "start", "end"]) $(id).textContent = "";
 }
 function picker(open) {
+  if (!open && $("loading")) $("loading").hidden = true;
+  for (const button of document.querySelectorAll("[data-region]")) {
+    button.setAttribute("aria-pressed", String(!open && button.dataset.region === atlas?.region));
+  }
   $("viewer").hidden = $("change").hidden = $("zoom").hidden = open;
   $("welcome").hidden = !open;
   $("cancel").hidden = !atlas;
@@ -291,10 +367,23 @@ function fail(error) {
   $("loadStatus").className = "error";
 }
 let engine, pair;
+const regionCache = new Map();
+function cacheSize() {
+  let total = 0;
+  for (const data of regionCache.values()) total += data.byteLength;
+  return total;
+}
 function setChoice(id, text, ready) {
   $(id).textContent = text;
   $(id).closest("label").classList.toggle("ready", ready);
 }
+async function verifyModule(data) {
+  if (data.byteLength !== kernel.size ||
+      hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data))) !== kernel.hash)
+    throw new Error("The Wasm module differs from this build. Choose the matching file.");
+  return data;
+}
+
 async function choose(e) {
   const files = Array.from(e.target.files);
   e.target.value = "";
@@ -309,9 +398,7 @@ async function choose(e) {
       setChoice("wasmName", "ch_kernel.wasm", false);
       if (files[0].size !== kernel.size) throw new Error("Select the Wasm module used to build this page.");
       const data = await files[0].arrayBuffer();
-      if (hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data))) !== kernel.hash)
-        throw new Error("The Wasm module differs from this build. Choose the matching file.");
-      engine = data;
+      engine = await verifyModule(data);
       setChoice("wasmName", files[0].name, true);
     } else {
       pair = null;
@@ -325,52 +412,78 @@ async function choose(e) {
     }
     if (!engine || !pair) return;
     $("loadStatus").textContent = "Checking the index and coordinates…";
-    const {index, coords} = pair;
-    const header = await index.slice(0,192).arrayBuffer();
-    const meta = new DataView(header);
-    // Keep the two display canvases separate from the router's memory limit.
-    // Reserve projected coordinates, the original edge copy and initial Wasm
-    // memory before reading either large input. The host checks again at load.
-    const {n} = planMemory(header, index.size, coords.size, 16*1024*1024);
-    const m = meta.getUint32(16, true);
-    const budget = 384*1024*1024 - 16*n - 12*m;
-    if (budget <= 0) throw new RangeError("router memory budget exceeded");
-    if (!n) throw new Error("This map has no vertices.");
-    planMemory(header, index.size, coords.size, 16*1024*1024, budget);
-    const bytes = await index.arrayBuffer(), points = await coords.arrayBuffer();
-    const reread = new Uint8Array(bytes);
-    if (bytes.byteLength !== index.size || points.byteLength !== coords.size ||
-        !new Uint8Array(header).every((v, i) => v === reread[i]))
-      throw new Error("A selected file changed during loading.");
-    const router = await loadRouter(engine, bytes, points, {budget});
-    atlas = {router};
-    const table = new DataView(bytes, Number(meta.getBigUint64(88, true)), m*12);
-    const rows = new Uint32Array(m*3);
-    for (let i = 0; i < rows.length; i++) rows[i] = table.getUint32(i*4, true);
-    Object.assign(atlas, project(points, n), {rows, unit: meta.getUint32(172, true)});
-    const name = regions.get(hex(new Uint8Array(header,104,32)));
-    atlas.dimacs = !!name;
-    $("region").textContent = name || "Local map";
-    $("kind").textContent = name ? "DIMACS ROAD NETWORK" : "CH01 ROAD NETWORK";
-    $("stats").textContent = number(n) + " nodes · " + number(m) + " directed edges";
-    $("size").textContent = "WASM · " + number(engine.byteLength) + " bytes";
-    picker(false);
-    resize(true);
-    trip();
+    await openMap(pair);
   } catch (error) {
     fail(error);
   }
 }
+async function openMap({index, coords, classes, region, expected, signal}) {
+  const hosted = index instanceof ArrayBuffer;
+  const fileSize = hosted ? index.byteLength : index.size;
+  const coordSize = hosted ? coords.byteLength : coords.size;
+  const header = hosted ? index.slice(0,192) : await index.slice(0,192).arrayBuffer();
+  const meta = new DataView(header);
+  // Keep the two display canvases separate from the router's memory limit.
+  // Reserve projected coordinates, the original edge copy and initial Wasm
+  // memory before reading either large input. The host checks again at load.
+  const {n, peak} = planMemory(header, fileSize, coordSize, 16*1024*1024);
+  const m = meta.getUint32(16, true);
+  const available = 384*1024*1024 - 16*n - 12*m - (classes?.byteLength || 0);
+  // Retain verified parts until they would crowd out the next router.
+  if (peak + cacheSize() > available) regionCache.clear();
+  const budget = available - cacheSize();
+  if (budget <= 0) throw new RangeError("router memory budget exceeded");
+  if (!n) throw new Error("This map has no vertices.");
+  planMemory(header, fileSize, coordSize, 16*1024*1024, budget);
+  const bytes = hosted ? index : await index.arrayBuffer();
+  const points = hosted ? coords : await coords.arrayBuffer();
+  const reread = new Uint8Array(bytes);
+  if (bytes.byteLength !== fileSize || points.byteLength !== coordSize ||
+      !new Uint8Array(header).every((v, i) => v === reread[i]))
+    throw new Error("A selected file changed during loading.");
+  signal?.throwIfAborted();
+  const id = hex(new Uint8Array(header,104,32));
+  const toronto = id === kernel.toronto;
+  if (expected && id !== expected) throw new Error("The selected region and index differ.");
+  if (classes && (!toronto || classes.byteLength !== m)) throw new Error("Invalid road classes");
+  const router = await loadRouter(engine, bytes, points, {budget});
+  if (signal?.aborted) { router.close(); signal.throwIfAborted(); }
+  atlas = {router, toronto, region, classes};
+  const table = new DataView(bytes, Number(meta.getBigUint64(88, true)), m*12);
+  const rows = new Uint32Array(m*3);
+  for (let i = 0; i < rows.length; i++) rows[i] = table.getUint32(i*4, true);
+  Object.assign(atlas, project(points, n), {rows, unit: meta.getUint32(172, true)});
+  const name = regions.get(id);
+  atlas.dimacs = !!name;
+  $("region").textContent = toronto ? "Toronto" : name || "Local map";
+  $("kind").textContent = toronto ? "GREATER TORONTO AREA" : name ? "DIMACS ROAD NETWORK" : "CH01 ROAD NETWORK";
+  $("credit").hidden = !toronto;
+  $("limits").textContent = toronto ?
+    "Estimated from street lengths and speeds. No live traffic, signals or turn restrictions." :
+    "Historical data may omit roads and bridges. No live traffic or turn restrictions.";
+  $("stats").textContent = number(n) + " nodes · " + number(m) + " directed edges";
+  $("size").textContent = "WASM · " + number(engine.byteLength) + " bytes";
+  picker(false);
+  resize(true);
+  trip();
+}
+
 for (const input of [$("engine"), $("files")]) {
   input.onchange = async e => {
     $("engine").disabled = $("files").disabled = true;
+    const buttons = document.querySelectorAll("[data-region]");
+    for (const b of buttons) b.disabled = true;
     try { await choose(e); }
-    finally { $("engine").disabled = $("files").disabled = false; }
+    finally {
+      $("engine").disabled = $("files").disabled = false;
+      for (const b of buttons) b.disabled = false;
+    }
   };
 }
 $("change").onclick = () => {
   pair = null;
   setChoice("mapName", "Select .ch01 and .co01 together", false);
+  $("loadStatus").className = "";
   $("loadStatus").textContent = "Choose another pair to replace the current map.";
   picker(true);
 };

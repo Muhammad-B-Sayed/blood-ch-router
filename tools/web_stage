@@ -1,0 +1,24 @@
+#!/bin/sh
+# Internal stage, called only after coordinator admission by tools/build_web.
+set -eu
+test "$COORD_GATE_ACTIVE" = 1
+mkdir -p build
+blood --frozen build cli.main -o build/blood-ch-router
+blood --frozen build wasm_kernel --release --opt 3 --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
+python3 tools/toronto.py
+build/blood-ch-router prepare --milliseconds build/regions/TO
+for region in NY BAY; do
+  python3 tools/regions.py "$region"
+  python3 tests/packed/rank_fixture.py "$region"
+  dir="build/regions/$region"
+  if [ ! -s "$dir/roads.ch01" ] || [ ! -s "$dir/roads.co01" ]; then
+    build/blood-ch-router prepare "$dir"
+  fi
+done
+node demo/build.mjs
+python3 tools/web_assets.py
+if [ "$#" -gt 0 ]; then
+  blood --frozen build wasm_kernel --release --opt 3 --emit cdylib -o build/ch_kernel.so
+  node tests/map/hosted.mjs
+fi
+python3 tools/package_maps.py

@@ -24,6 +24,11 @@ def owner():
 
 
 def supervise(command):
+    # Standalone hosts without the local shared-machine coordinator run directly.
+    if not (Path.cwd().parent / "_coord/gate.py").exists():
+        if subprocess.run(command).returncode != 0:
+            raise RuntimeError("measurement failed")
+        return
     # The driver also checks both reservations and its ancestry at entry.
     pid = owner()
     gate = os.pidfd_open(pid)

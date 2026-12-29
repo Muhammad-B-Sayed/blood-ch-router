@@ -12,24 +12,30 @@ import sys
 from freeze import BUILD, MODES, REGION_NAMES, REGIONS, ROOT, SIZES, create, load, require, verify
 from qualify import digest, env, expected, index_hash, index_path, program, types
 
-CORE = 4
-PREP_CORES = {4, 6}
+_AVAIL = sorted(os.sched_getaffinity(0))
+CORE = int(os.environ.get("ROUTER_QUERY_CORE", 4 if 4 in _AVAIL else _AVAIL[0]))
+PREP_CORES = (
+    {4, 6}
+    if {4, 6} <= set(_AVAIL) and "ROUTER_QUERY_CORE" not in os.environ
+    else {CORE, next((c for c in _AVAIL if c != CORE), CORE)}
+)
 
 
 def pin():
-    """Enforce the shared machine's reservation before collecting any samples."""
-    require(os.environ.get("COORD_GATE_ACTIVE") == "1", "run under the coordinator")
-    slots = Path.cwd().parent / "_coord/slots"
-    for i in (0, 1):
-        job = load(slots / f"slot-{i}.json")
-        require(
-            job["project"] == "blood-ch-router" and job["profile"] == "bench" and job["exclusive"],
-            "requires exclusive bench reservation",
-        )
-        pid = os.getpid()
-        while pid != job["pid"] and pid > 1:
-            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
-        require(pid > 1, "unrelated reservation")
+    """Enforce the shared machine's reservation when present, then pin CPU affinity."""
+    if (Path.cwd().parent / "_coord/gate.py").exists():
+        require(os.environ.get("COORD_GATE_ACTIVE") == "1", "run under the coordinator")
+        slots = Path.cwd().parent / "_coord/slots"
+        for i in (0, 1):
+            job = load(slots / f"slot-{i}.json")
+            require(
+                job["project"] == "blood-ch-router" and job["profile"] == "bench" and job["exclusive"],
+                "requires exclusive bench reservation",
+            )
+            pid = os.getpid()
+            while pid != job["pid"] and pid > 1:
+                pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+            require(pid > 1, "unrelated reservation")
     require(PREP_CORES <= os.sched_getaffinity(0), "check CPU affinity")
     os.sched_setaffinity(0, PREP_CORES)
 

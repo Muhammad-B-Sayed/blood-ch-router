@@ -1,0 +1,42 @@
+namespace ch_query
+
+/// Stream a deterministic audit snapshot in bounded blocks. The caller
+/// prefixes its CH01 digest. State starts at zero and ends at a zero return.
+pub fn HubIndex.snapshot_chunk(h: HubIndex, mut data: Vec<u8>, cursor: u64) -> u64 {
+    data.clear()
+    if cursor == 0 {
+        data.push_u32_le(h.node_count())
+        data.push_u32_le(h.keys.len().to_u32())
+        data.push_u32_le(h.spans.len().to_u32())
+        data.push_u32_le(h.leaves.len().to_u32())
+    }
+    let rows = h.external.len()
+    let labels = rows+h.keys.len()
+    let arcs = labels+h.spans.len()
+    let total = arcs+h.leaves.len()
+    if cursor >= total { return 0 }
+    let end = std.num.min(cursor+16384,total)
+    for i in cursor..end {
+        if i < rows {
+            data.push_u32_le(h.external[i])
+            data.push_u32_le(h.offsets[2*i+1])
+            data.push_u32_le(h.offsets[2*i+2])
+        } else if i < labels {
+            let at = i-rows
+            data.push_u32_le(h.keys[at])
+            data.push_u64_le(h.distances[at])
+            data.push_u32_le(h.links[at].parent)
+            data.push_u32_le(h.links[at].arc)
+        } else if i < arcs {
+            let span = h.spans[i-labels]
+            data.push_u64_le(span.weight)
+            data.push_u32_le(span.begin)
+            data.push_u32_le(span.end)
+        } else {
+            let leaf = h.leaves[i-arcs]
+            data.push_u32_le(leaf.node)
+            data.push_u32_le(leaf.edge)
+        }
+    }
+    if end == total { 0u64 } else { end }
+}

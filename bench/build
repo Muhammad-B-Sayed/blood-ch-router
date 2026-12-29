@@ -2,9 +2,9 @@
 # Invoke inside one Blood coordinator slot. Never starts a second gate.
 set -eu
 python3 bench/sources.py
-blood --frozen build wasm_kernel --release --opt 3 --emit cdylib --emit-header build/m4/kernel.h -o build/m4/kernel.so
+BLOOD_CPU=native blood --frozen build wasm_kernel --release --opt 3 --emit cdylib --emit-header build/m4/kernel.h -o build/m4/kernel.so
 blood --frozen build wasm_kernel --release --target wasm32-unknown-unknown --emit cdylib -o build/ch_kernel.wasm
-blood --frozen build cli.main -o build/blood-ch-router
+BLOOD_CPU=native blood --frozen build cli.main -o build/blood-ch-router
 rk=build/m4/rk
 export OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2
 export CARGO_TARGET_DIR="$PWD/build/m4/cargo" CARGO_BUILD_JOBS=2

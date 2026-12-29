@@ -2,6 +2,7 @@ use cch_rs::CchGraph;
 use faster_paths::{
     contraction_hierarchy::{ContractionHierarchyPathfinder, contract_graph_parallel},
     graph::WeightedEdge,
+    hub_labeling::{HubLabeling, HubLabelingPathfinder},
     path::Query,
     pathfinder::ShortestPathFinder,
 };
@@ -19,6 +20,9 @@ use std::{
     path::{Path, PathBuf},
     time::Instant,
 };
+
+const _: () = assert!(fast_paths::Weight::BITS == 64);
+const F32_EXACT_LIMIT: u32 = 1 << 24;
 
 struct Graph {
     g: cch::graph::Graph,
@@ -54,6 +58,19 @@ fn words(file: &Path) -> Vec<u32> {
     data.chunks_exact(4)
         .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
         .collect()
+}
+
+// Invert rank -> node or node -> rank. Check before passing external
+// permutations to libraries which may only validate them in debug builds.
+fn inverse(order: &[u32], n: usize) -> Vec<u32> {
+    assert_eq!(order.len(), n);
+    let mut inv = vec![u32::MAX; n];
+    for (i, &u) in order.iter().enumerate() {
+        let slot = &mut inv[u as usize];
+        assert_eq!(*slot, u32::MAX, "duplicate permutation entry {u}");
+        *slot = i as u32;
+    }
+    inv
 }
 
 impl Graph {
@@ -106,7 +123,8 @@ impl Graph {
                     .expect("non-edge in unpacked path");
                 self.g.weight[lo + found] as u64
             })
-            .sum()
+            .try_fold(0u64, u64::checked_add)
+            .expect("path cost overflow")
     }
 }
 
@@ -118,6 +136,17 @@ trait Outcome {
 impl Outcome for (u64, Vec<u32>) {
     fn checked(self) -> (u64, Vec<u32>) {
         self
+    }
+}
+impl Outcome for Option<(f32, Vec<u32>)> {
+    fn checked(self) -> (u64, Vec<u32>) {
+        match self {
+            Some((d, nodes)) => {
+                assert!((0.0..=F32_EXACT_LIMIT as f32).contains(&d) && d.fract() == 0.0);
+                (d as u64, nodes)
+            }
+            None => (u64::MAX, vec![]),
+        }
     }
 }
 impl Outcome for Option<fast_paths::ShortestPath> {
@@ -147,15 +176,14 @@ impl Run {
             println!("stage {name} {}", start.elapsed().as_nanos())
         }
     }
-    fn save(&self, values: &[&[u32]]) {
+    fn serialize(&self, index: &impl serde::Serialize) {
+        let start = Instant::now();
         let mut f = io::BufWriter::new(fs::File::create(&self.out).unwrap());
-        for list in values {
-            f.write_all(&(list.len() as u64).to_le_bytes()).unwrap();
-            for v in *list {
-                f.write_all(&v.to_le_bytes()).unwrap()
-            }
-        }
+        // bincode 1 uses fixed-width little-endian values. Tuples of slices
+        // preserve the CCH snapshot format (u64 length followed by words).
+        bincode::serialize_into(&mut f, index).unwrap();
         f.flush().unwrap();
+        self.stage("serialize", start);
     }
     fn serve<T: Outcome, F: FnMut(u32, u32, bool) -> T>(
         &self,
@@ -172,11 +200,31 @@ impl Run {
             }
             let mut args = text.split_whitespace();
             let action = args.next().unwrap();
+            if action == "clock" {
+                assert!(self.timed);
+                let mut samples = [0u64; 1024];
+                for v in &mut samples {
+                    *v = Instant::now().elapsed().as_nanos() as u64;
+                }
+                // Nearest-rank p50. Report only, never subtract.
+                println!("clock {}", samples.select_nth_unstable(511).1);
+                continue;
+            }
             let file = args.next().unwrap();
-            let path = args.next().unwrap() == "path";
+            let path = match args.next().unwrap() {
+                "path" => true,
+                "distance" => false,
+                _ => panic!("unknown query kind"),
+            };
+            assert!(path || !matches!(self.name.as_str(), "fast" | "rode" | "rode-common"));
             let data = words(&self.root.join(format!("{file}.bin")));
-            assert_eq!(data.len() % 2, 0);
+            assert!(!data.is_empty() && data.len() % 2 == 0);
             assert!(data.iter().all(|&u| u < g.num_nodes() as u32));
+            let data = if action == "first" {
+                &data[..2]
+            } else {
+                &data[..]
+            };
             let count = data.len() / 2;
             times.clear();
             times.reserve(count);
@@ -198,7 +246,7 @@ impl Run {
                 println!("checked {count}");
             } else {
                 assert!(self.timed);
-                let stamp = action == "time";
+                let stamp = matches!(action, "time" | "first");
                 let begin = Instant::now();
                 for p in data.chunks_exact(2) {
                     let t = stamp.then(Instant::now);
@@ -220,12 +268,25 @@ impl Run {
     }
 }
 
+fn faster_run(r: &Run, g: &Graph, arcs: usize, mut calc: impl ShortestPathFinder<Distance = u64>) {
+    r.serve(g, arcs, |source, target, path| {
+        let q = Query { source, target };
+        if path {
+            calc.path(&q)
+                .map(|p| (p.distance, p.vertices))
+                .unwrap_or((u64::MAX, vec![]))
+        } else {
+            (calc.distance(&q).unwrap_or(u64::MAX), vec![])
+        }
+    });
+}
+
 fn kit_run<C: Customized>(r: &Run, g: &Graph, custom: C, started: Instant) {
     r.stage("customize", started);
     let f = custom.forward_graph();
     let b = custom.backward_graph();
     let count = f.head().len() + b.head().len();
-    r.save(&[
+    r.serialize(&(
         custom.cch().node_order().order(),
         f.first_out(),
         f.head(),
@@ -233,7 +294,7 @@ fn kit_run<C: Customized>(r: &Run, g: &Graph, custom: C, started: Instant) {
         b.first_out(),
         b.head(),
         b.weight(),
-    ]);
+    ));
     let mut calc = Server::new(custom);
     r.serve(g, count, |s, t, path| {
         let mut answer = calc.query(rust_road_router::algo::Query { from: s, to: t });
@@ -259,9 +320,14 @@ fn main() {
     };
     let g = Graph::read(&r.root);
     let n = g.num_nodes();
-    let start = Instant::now();
     let common = r.name.ends_with("-common");
-    let base = r.name.trim_end_matches("-common");
+    let base = r.name.strip_suffix("-common").unwrap_or(&r.name);
+    assert!(!common || matches!(base, "rode" | "rs" | "kit" | "kit-perfect" | "kit-directed"));
+    if base == "rode" || base.starts_with("kit") {
+        let limit = cch::INF_WEIGHT.min(rust_road_router::datastr::graph::INFINITY);
+        assert!(g.g.weight.iter().all(|&w| w < limit));
+    }
+    let start = Instant::now();
     match base {
         "fast" => {
             let mut raw = fast_paths::InputGraph::new();
@@ -276,18 +342,15 @@ fn main() {
             let ch = fast_paths::prepare(&raw);
             r.stage("build", start);
             assert_eq!(ch.get_num_nodes(), n);
-            fs::write(&r.out, bincode::serialize(&ch).unwrap()).unwrap();
+            r.serialize(&ch);
             let mut calc = fast_paths::create_calculator(&ch);
             r.serve(
                 &g,
                 ch.get_num_in_edges() + ch.get_num_out_edges(),
-                |a, b, path| {
-                    assert!(path);
-                    calc.calc_path(&ch, a as usize, b as usize)
-                },
+                |a, b, _| calc.calc_path(&ch, a as usize, b as usize),
             );
         }
-        "faster" => {
+        "faster" | "faster-hub" => {
             let es: Vec<_> = (0..g.num_edges())
                 .map(|i| WeightedEdge {
                     tail: g.tail[i],
@@ -298,21 +361,29 @@ fn main() {
             let ch = contract_graph_parallel(&es);
             r.stage("build", start);
             assert_eq!(ch.num_vertices(), n);
-            fs::write(&r.out, bincode::serialize(&ch).unwrap()).unwrap();
-            let mut calc = ContractionHierarchyPathfinder::new(&ch);
-            r.serve(&g, ch.num_edges(), |s, t, path| {
-                let q = Query {
-                    source: s,
-                    target: t,
-                };
-                if path {
-                    calc.path(&q)
-                        .map(|p| (p.distance, p.vertices))
-                        .unwrap_or((u64::MAX, vec![]))
-                } else {
-                    (calc.distance(&q).unwrap_or(u64::MAX), vec![])
-                }
-            });
+            if base == "faster-hub" {
+                let t = Instant::now();
+                let labels = HubLabeling::try_from_contraction_hierarchy(&ch, 0)
+                    .expect("hub labeling requires acyclic up and down graphs");
+                r.stage("labels", t);
+                // Path unpacking uses the CH as well. Stream both directly to
+                // the snapshot instead of making a second copy of the labels.
+                r.serialize(&(&ch, &labels));
+                faster_run(
+                    &r,
+                    &g,
+                    ch.num_edges(),
+                    HubLabelingPathfinder::new(&ch, &labels),
+                );
+            } else {
+                r.serialize(&ch);
+                faster_run(
+                    &r,
+                    &g,
+                    ch.num_edges(),
+                    ContractionHierarchyPathfinder::new(&ch),
+                );
+            }
         }
         "rode" => {
             let order = if common {
@@ -320,44 +391,38 @@ fn main() {
             } else {
                 cch::inertial_order(n as u32, &g.tail, &g.g.head, &g.y, &g.x)
             };
+            inverse(&order, n);
             r.stage("order", start);
             let t = Instant::now();
             let ch = cch::Cch::build(&g.g, &order);
+            assert_eq!(ch.order, order);
             r.stage("build", t);
             let t = Instant::now();
             let metric = ch.customize(&g.g.weight);
             r.stage("customize", t);
-            r.save(&[
+            r.serialize(&(
                 &order,
                 &ch.up_first_out,
                 &ch.up_head,
                 &metric.forward,
                 &metric.backward,
-            ]);
+            ));
             let cv = ch.view();
             let mv = metric.view();
             let mut calc = cch::PathQuery::new(&cv);
-            r.serve(&g, ch.cch_arc_count(), |s, t, path| {
-                assert!(path);
+            r.serve(&g, ch.cch_arc_count(), |s, t, _| {
                 (0, calc.path(&mv, s, t).unwrap_or_default())
             });
         }
         "rs" => {
             let ranks = if common {
-                let mut rank = vec![0; n];
-                for (i, u) in words(&r.root.join("common.bin")).into_iter().enumerate() {
-                    rank[u as usize] = i as u32;
-                }
-                rank
+                inverse(&words(&r.root.join("common.bin")), n)
             } else {
                 cch_rs::Cch::get_metis_order(&g)
             };
+            let order = inverse(&ranks, n);
             r.stage("order", start);
             let t = Instant::now();
-            let mut order = vec![0; n];
-            for (u, &rank) in ranks.iter().enumerate() {
-                order[rank as usize] = u as u32;
-            }
             let topology = cch_rs::Cch::contract(&ranks, &g);
             let weight_map = cch_rs::cch::customize::WeightMap::build(&g, &ranks, &topology);
             let scheduler = topology.build_scheduler();
@@ -369,51 +434,40 @@ fn main() {
                 order,
             };
             r.stage("build", t);
+            let t = Instant::now();
             let w: Vec<_> =
                 g.g.weight
                     .iter()
                     .map(|&v| {
-                        assert!(v <= 16777216);
+                        assert!(v <= F32_EXACT_LIMIT);
                         v as f32
                     })
                     .collect();
-            let t = Instant::now();
             let profile = ch.build_profile(&w);
             r.stage("customize", t);
-            let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-            r.save(&[
+            r.serialize(&(
                 &ch.order,
                 &ch.topology.first_out,
                 &ch.topology.head,
-                &bits(&profile.weights.up),
-                &bits(&profile.weights.down),
-            ]);
+                &profile.weights.up,
+                &profile.weights.down,
+            ));
             let mut calc = cch_rs::cch::query::Query::new(n);
             r.serve(&g, ch.topology.head.len(), |s, t, path| {
-                match ch.query(&mut calc, &profile.weights, s, t) {
-                    Some(a) => {
-                        assert!(
-                            a.distance >= 0.0
-                                && a.distance <= 16777216.0
-                                && a.distance.fract() == 0.0
-                        );
-                        let nodes = if path {
-                            ch.query_path(&calc, &profile.shortcuts, &a)
-                        } else {
-                            vec![]
-                        };
-                        (a.distance as u64, nodes)
-                    }
-                    None => (u64::MAX, vec![]),
-                }
+                ch.query(&mut calc, &profile.weights, s, t).map(|a| {
+                    let nodes = if path {
+                        ch.query_path(&calc, &profile.shortcuts, &a)
+                    } else {
+                        vec![]
+                    };
+                    (a.distance, nodes)
+                })
             });
         }
         "kit" | "kit-perfect" | "kit-directed" => {
-            let order = NodeOrder::from_node_order(words(&r.root.join(if common {
-                "common.bin"
-            } else {
-                "order.bin"
-            })));
+            let input = words(&r.root.join(if common { "common.bin" } else { "order.bin" }));
+            inverse(&input, n);
+            let order = NodeOrder::from_node_order(input);
             let graph =
                 OwnedGraph::new(g.g.first_out.clone(), g.g.head.clone(), g.g.weight.clone());
             r.stage("order-input", start);
@@ -423,8 +477,8 @@ fn main() {
             } else {
                 CCH::fix_order_and_build(&graph, order)
             };
+            inverse(structure.node_order().order(), n);
             r.stage("build", t);
-            let t = Instant::now();
             if common {
                 assert_eq!(
                     structure.node_order().order(),
@@ -439,6 +493,7 @@ fn main() {
                     .collect::<Vec<_>>();
                 fs::write(r.root.join("common.bin"), p).unwrap();
             }
+            let t = Instant::now();
             if base == "kit-directed" {
                 let directed = structure.to_directed_cch();
                 kit_run(

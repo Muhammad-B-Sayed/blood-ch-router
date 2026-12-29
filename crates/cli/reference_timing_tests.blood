@@ -22,13 +22,32 @@ test "targeted Dijkstra reuses its queue" {
 // complete row and the point-to-point reference answer different questions.
 @timeout(ms: 1800000)
 test "reference comparison sample" (seed: u64) {
+    // Always exercise both references, even when no real map is present.
+    let edges = [arc(0,1,std.u32.MAX),arc(1,2,1)]
+    let sample = graph_csr.build_csr(3,edges)?
+    let reusable = graph_csr.Reference.new(3)
+    let sample_pkg = package_graph(3,edges)?
+    let sample_row = sample_pkg.dijkstra_u64(graph.NodeId.from_u32(0))?
+    assert timed_cost(sample,mut reusable,0,2)? == 4294967296
+    assert sample_row.distance(graph.NodeId.from_u32(2)) == .Some(4294967296)
     if seed != CAMPAIGN { return }
     provide { std.sys.Host } {
         let .Some(dir) = std.sys.Env.var("ROUTER_REFERENCE") else { return }
         let raw = read_graph(dir)?
         let pkg = package_graph(raw.node_count(),raw.edges())?
+        let coords = std.sys.Fs.read(std.path.join(dir,"coords.bin"))?
+        let start = std.sys.Clock.now()
+        let built = ch_prep.build(raw,ch_prep.Options {},[])?
+        let made = std.sys.Clock.now()
+        let files = ch_prep.pack(built.index.view_of(),coords,ch_prep.PackOptions { coordinates: true })?
+        let packed = std.sys.Clock.now()
+        let stages: Vec<u8> = []
+        stages.push_u64_le(made-start)
+        stages.push_u64_le(packed-made)
+        std.sys.Fs.write(std.path.join(dir,"prepare.times"),stages)?
         let s = graph_csr.Reference.new(raw.node_count())
         let bytes = std.sys.Fs.read(std.path.join(dir,"roads.ch01"))?
+        assert files.index.eq(bytes)
         let g = ch_format.load_packed(bytes,[],ch_format.Limits {})?
         let scratch = ch_query.Scratch.new(raw.node_count())
         let mode = ch_query.Mode { limits: ch_query.Options { distance_only: true } }

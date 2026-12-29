@@ -11,9 +11,19 @@ const input=readFileSync(root+"/roads.ch01");
 let start=clock();
 const module = await WebAssembly.compile(wasm);
 if(timed)console.log("stage compile",Number(clock()-start));
-start=clock();
-const api=await loadRouter(module,input);
-if(timed)console.log("stage instantiate-validate",Number(clock()-start));
+const api=await loadRouter(module,input,undefined,timed ? {clock, onLoad(stages){
+  for (const [name,value] of Object.entries(stages)) console.log("stage",name,Number(value));
+}} : {});
+if(timed){
+  // Approximation of boundary cost only. Do not subtract it from a query.
+  const probe = new WebAssembly.Instance(module,{}).exports;
+  probe.__wasm_call_ctors?.();
+  const begin = clock();
+  let total = 0;
+  for (let i=0; i<10000; i++) total+=probe.ch_layout_ok();
+  assert.equal(total,10000);
+  console.log("stage layout-call",Number((clock()-begin)/10000n));
+}
 const graph=readFileSync(root+"/graph.bin");
 const count=graph.readUInt32LE(4);
 const first=new Uint32Array(api.n+1);
@@ -40,9 +50,14 @@ let sink=0;
 for await(const line of createInterface({input:process.stdin})){
   if(line==="quit")break;
   const [task,group,kind]=line.split(" ");
+  if (task==="clock") {
+    const deltas=Array.from({length:1024},()=>{const t=clock(); return Number(clock()-t)});
+    console.log("clock", deltas.sort((a,b)=>a-b)[511]);
+    continue;
+  }
   const options={stall:!engine.endsWith("-off"),distanceOnly:kind==="distance"};
   const data=readFileSync(root+"/"+group+".bin");
-  const pairs=new Uint32Array(data.buffer,data.byteOffset,data.length/4);
+  const pairs=new Uint32Array(data.buffer,data.byteOffset,task==="first"?2:data.length/4);
   const stamps=new BigUint64Array(pairs.length/2);
   if(task==="check"){
     for(let i=0;i<pairs.length;i+=2){
@@ -55,7 +70,7 @@ for await(const line of createInterface({input:process.stdin})){
     console.log("checked",stamps.length);
   }else{
     assert.ok(timed);
-    const stamp=task==="time";
+    const stamp=task==="time" || task==="first";
     const begin=clock();
     for(let i=0;i<pairs.length;i+=2){
       const s=pairs[i],t=pairs[i+1];

@@ -1,0 +1,42 @@
+#!/bin/sh
+# Run one stage from a normal shell. Each independent region releases both
+# slots before the next timing run. No nested reservations.
+set -eu
+cd "$(dirname "$0")/.."
+gate="$(pwd)/../_coord/gate.py"
+reserve() {
+  profile=$1
+  shift
+  python3 "$gate" status
+  python3 "$gate" run --project blood-ch-router --profile "$profile" -- "$@"
+}
+run_regions() {
+  for region in NY BAY; do
+    reserve bench python3 bench/measure.py "$1" "$region"
+  done
+}
+case "${1:-}" in
+  build)
+    reserve blood bench/build
+    reserve blood python3 bench/candidates.py
+    reserve blood env BLOOD_CPU=native blood --frozen build cli.hub.main --release --opt 3 -o build/hub
+    ;;
+  oracle) reserve blood python3 bench/oracle.py ;;
+  check)
+    reserve blood python3 bench/test_protocol.py
+    for profile in qualify release; do
+      for region in tiny NY BAY; do
+        reserve blood env BENCH_BUILD="$profile" python3 bench/qualify.py "$region"
+      done
+    done
+    ;;
+  freeze-tune) reserve blood python3 bench/freeze.py tune ;;
+  tune) reserve bench python3 bench/tune.py ;;
+  freeze-final)
+    reserve blood python3 bench/audit.py tune
+    reserve blood python3 bench/freeze.py final
+    ;;
+  final|reference) run_regions "$1" ;;
+  audit) reserve blood python3 bench/audit.py ;;
+  *) echo "usage: tools/benchmark build|oracle|check|freeze-tune|tune|freeze-final|final|reference|audit" >&2; exit 2 ;;
+esac

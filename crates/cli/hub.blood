@@ -1,0 +1,170 @@
+namespace cli.hub
+
+priv fn snapshot(path: str, bytes: [u8], index: ch_query.HubIndex) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.AtomicFile.create(path,420)?
+    write_snapshot(file,bytes,index) catch {
+        e => {
+            std.sys.AtomicFile.abort(move file)
+            fail e
+        }
+    }
+    std.sys.AtomicFile.commit(move file)?
+}
+
+priv fn write_snapshot(file: std.sys.AtomicFile, bytes: [u8], index: ch_query.HubIndex)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    file.write_all([72u8,85,66,49])?
+    file.write_all(std.crypto.sha256(bytes))?
+    let block = Vec.with_capacity<u8>(327696)
+    let cursor: u64 = 0
+    loop {
+        cursor = index.snapshot_chunk(mut block,cursor)
+        file.write_all(block)?
+        if cursor == 0 { break }
+    }
+}
+
+priv fn read_file(path: str, limit: u64) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError, ch_format.FileError } {
+    if std.sys.Fs.stat(path)?.len > limit { fail ch_format.FileError.Budget }
+    let data = std.sys.Fs.read(path)?
+    if data.len() > limit { fail ch_format.FileError.Budget }
+    move data
+}
+
+// The raw network is independent evidence, never input to the label builder.
+priv fn check_graph(raw: [u8], g: ch_format.Packed) fails { ch_format.FileError } {
+    if raw.len() != 8+12*g.original_count() || std.bytes.load_u32_le(raw,0).to_u64() != g.node_count() ||
+        std.bytes.load_u32_le(raw,4).to_u64() != g.original_count() { fail .Identity }
+    for i in 0..g.original_count() {
+        let arc = g.arc(i.to_u32())
+        let p = 8+12*i
+        if arc.from != std.bytes.load_u32_le(raw,p) || arc.to != std.bytes.load_u32_le(raw,p+4) ||
+            arc.weight != std.bytes.load_u32_le(raw,p+8).to_u64() { fail .Identity }
+    }
+}
+
+priv fn check_path(raw: [u8], src: u32, dst: u32, a: ch_query.Answer, s: ch_query.HubScratch) fails { graph_csr.Error } {
+    let nodes = s.nodes()
+    let edges = s.edges()
+    if nodes.len() != a.node_count.to_u64() || edges.len() != a.edge_count.to_u64() { fail .InvalidPath }
+    if a.distance == graph_csr.INF_DIST {
+        if nodes.len() != 0 || edges.len() != 0 || a.meeting != graph_csr.NO_ID { fail .InvalidPath }
+        return
+    }
+    if nodes.len() != edges.len()+1 || nodes[0] != src || nodes[edges.len()] != dst { fail .InvalidPath }
+    let sum: u64 = 0
+    for i in 0..edges.len() {
+        let p = 8+12*edges[i].to_u64()
+        if p+12 > raw.len() || std.bytes.load_u32_le(raw,p) != nodes[i] ||
+            std.bytes.load_u32_le(raw,p+4) != nodes[i+1] { fail .InvalidPath }
+        sum = graph_csr.add_distance(sum,std.bytes.load_u32_le(raw,p+8).to_u64())
+    }
+    if sum != a.distance { fail .InvalidPath }
+}
+
+priv fn clock_cost() -> u64 needs { std.sys.Clock } {
+    let samples = Vec.with_capacity<u64>(1024)
+    for _ in 0..1024u64 {
+        let start = std.sys.Clock.now()
+        samples.push(std.sys.Clock.now()-start)
+    }
+    samples.sort_unstable_by { x,y => x.cmp(y) }
+    samples[511]
+}
+
+priv fn check_pairs(h: ch_query.HubIndex, mut s: ch_query.HubScratch, packed: ch_format.Packed,
+    raw: [u8], pairs: [u8], path: bool, out: str)
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, ch_query.Error, graph_csr.Error } {
+    let reference = ch_query.Scratch.new(h.node_count())
+    let mode = ch_query.Mode { limits: ch_query.Options { distance_only: !path } }
+    let costs = Vec.with_capacity<u8>(pairs.len())
+    for i in 0..(pairs.len()/8) {
+        let src = std.bytes.load_u32_le(pairs,8*i)
+        let dst = std.bytes.load_u32_le(pairs,8*i+4)
+        let answer = ch_query.query_hubs(h,mut s,src,dst,!path)?
+        if path { check_path(raw,src,dst,answer,s)? }
+        let expected = ch_query.query_packed(packed,mut reference,src,dst,mode)?
+        if answer != expected || !s.nodes().eq(reference.nodes()) || !s.edges().eq(reference.edges()) {
+            fail graph_csr.Error.InvalidPath
+        }
+        costs.push_u64_le(answer.distance)
+    }
+    std.sys.Fs.write("${out}.costs",costs)?
+    std.sys.Stdio.write_out("checked ${pairs.len()/8}\n")?
+}
+
+priv fn measure(h: ch_query.HubIndex, mut s: ch_query.HubScratch, pairs: [u8], path: bool,
+    op: str, out: str) needs { std.sys.Clock, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, ch_query.Error } {
+    let count = if op == "first" { 1u64 } else { pairs.len()/8 }
+    let stamp = op == "time" || op == "first"
+    let samples = Vec.with_capacity<u8>(8*count)
+    let begin = std.sys.Clock.now()
+    for i in 0..count {
+        let src = std.bytes.load_u32_le(pairs,8*i)
+        let dst = std.bytes.load_u32_le(pairs,8*i+4)
+        let start = if stamp { std.sys.Clock.now() } else { 0u64 }
+        let answer = ch_query.query_hubs(h,mut s,src,dst,!path)?
+        let _ = answer.distance.black_box()
+        let _ = answer.node_count.black_box()
+        if stamp { samples.push_u64_le(std.sys.Clock.now()-start) }
+    }
+    let elapsed = std.sys.Clock.now()-begin
+    std.sys.Fs.write("${out}.times",samples)?
+    std.sys.Stdio.write_out("done $elapsed $count\n")?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock }
+    fails { std.sys.IoError, std.Malformed, std.io.TooLong, ch_format.FileError, ch_query.Error, graph_csr.Error } {
+    let args = std.os.args()
+    if args.len() != 4 || args[1] != "hub" || (args[3] != "check" && args[3] != "bench") {
+        std.sys.Stdio.eprintln("Usage: hub DIRECTORY hub OUTPUT check|bench")
+        fail ch_format.FileError.Header
+    }
+    let root = args[0]
+    let out = args[2]
+    let timed = args[3] == "bench"
+    let raw = read_file(std.path.join(root,"graph.bin"),536870912)?
+    let start = if timed { std.sys.Clock.now() } else { 0u64 }
+    let bytes = read_file(std.path.join(root,"roads.ch01"),536870912)?
+    let packed = ch_format.load_packed(bytes,[],ch_format.Limits { workspace_bytes: 536870912 })?
+    check_graph(raw,packed)?
+    let h = ch_query.build_hubs(packed,ch_query.HubLimits {})?
+    let s = ch_query.HubScratch.new(h.node_count())
+    if timed {
+        let elapsed = std.sys.Clock.now()-start
+        std.sys.Stdio.write_out("stage build $elapsed\n")?
+    }
+    let serial = if timed { std.sys.Clock.now() } else { 0u64 }
+    snapshot(out,bytes,h)?
+    if timed {
+        let elapsed = std.sys.Clock.now()-serial
+        std.sys.Stdio.write_out("stage serialize $elapsed\n")?
+    }
+    std.sys.Stdio.write_out("ready ${h.label_count()}\n")?
+    let input = std.io.StdinLineReader.new(std.io.Options { max_line_bytes: 1024 })
+    while input.next_line()? is .Some(line) {
+        if line == "quit" { break }
+        let words = line.split(" ")
+        if words.len() != 3 || (words[2] != "distance" && words[2] != "path") { fail ch_format.FileError.Header }
+        let op = words[0]
+        let group = words[1]
+        let path = words[2] == "path"
+        if op != "check" && !timed { fail ch_format.FileError.Header }
+        if op == "clock" {
+            let ns = clock_cost()
+            std.sys.Stdio.write_out("clock $ns\n")?
+            continue
+        }
+        if group.is_empty() || group.contains("/") || group.contains("..") { fail ch_format.FileError.Header }
+        let pairs = read_file(std.path.join(root,"${group}.bin"),134217728)?
+        if pairs.is_empty() || pairs.len()%8 != 0 { fail ch_format.FileError.Size }
+        for i in 0..(pairs.len()/4) {
+            if std.bytes.load_u32_le(pairs,4*i) >= h.node_count() { fail ch_query.Error.InvalidNode }
+        }
+        if op == "check" {
+            check_pairs(h,mut s,packed,raw,pairs,path,out)?
+        } else if op == "time" || op == "warm" || op == "batch" || op == "first" {
+            measure(h,mut s,pairs,path,op,out)?
+        } else { fail ch_format.FileError.Header }
+    }
+}

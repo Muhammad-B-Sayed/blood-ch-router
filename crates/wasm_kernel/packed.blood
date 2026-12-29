@@ -53,6 +53,8 @@ pub fn ch_validate_packed(data: [u8], coordinates: [u8], expected: [u8], file_li
 /// Only the host may rebind an immutable index after ch_validate_packed.
 /// Use fixed disjoint, zero-initialized scratch and one query at a time.
 /// Flags are bit 0 for stalling, bit 1 for distance only.
+/// A diagnostic caller can supply exactly eleven header words to receive
+/// the seven search counters after the usual four result fields.
 @export("ch_route_packed")
 pub fn ch_route_packed(data: [u8], src: u32, dst: u32, flags: u32,
     mut forward: [graph_csr.Label], mut backward: [graph_csr.Label],
@@ -64,6 +66,7 @@ pub fn ch_route_packed(data: [u8], src: u32, dst: u32, flags: u32,
     header[1] = ch_format.NO_ID.to_u64()
     if flags > 3 { return file_status(ch_format.FileError.Flags) }
     let mode = ch_query.Mode {
+        diagnostic: header.len() == 11
         stall: (flags & 1) != 0
         limits: ch_query.Options { distance_only: (flags & 2) != 0 }
     }
@@ -71,6 +74,15 @@ pub fn ch_route_packed(data: [u8], src: u32, dst: u32, flags: u32,
     let .Ok(g) = try ch_format.rebind_validated(data) else { return BAD_INDEX }
     let result = try ch_query.run_packed(g,src,dst,mut forward,mut backward,mut f_heap,mut b_heap,
         mut chain,mut stack,mut emitted,mut epoch,mut nodes,mut edges,mode,mut stats)
+    if mode.diagnostic {
+        header[4] = stats.settled
+        header[5] = stats.outgoing_reads
+        header[6] = stats.stall_reads
+        header[7] = stats.forward_stalls
+        header[8] = stats.backward_stalls
+        header[9] = stats.insertions
+        header[10] = stats.decreases
+    }
     match result {
         .Err(e) => status(e)
         .Ok(a) => {

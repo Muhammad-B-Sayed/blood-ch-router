@@ -1,0 +1,187 @@
+namespace ch_query
+
+/// Native-only optional index. These limits apply to the payloads of build
+/// vectors, excluding the caller's validated CH01 and its validation workspace.
+@derive(Copy)
+pub struct HubLimits {
+    pub bytes: u64 = 3221225472
+    pub row_entries: u64 = 10000000000
+    pub leaves: u64 = 64000000
+    pub labels: u64 = 150000000
+}
+
+@derive(Copy)
+priv struct HubLink {
+    priv parent: u32
+    priv arc: u32
+}
+
+@derive(Copy)
+priv struct HubSpan {
+    priv weight: u64
+    priv begin: u32
+    priv end: u32
+}
+
+@derive(Copy)
+priv struct HubLeaf {
+    priv node: u32
+    priv edge: u32
+}
+
+/// Forward and reverse rows alternate in external node order. Inside a
+/// row the keys are strictly increasing ranks. Links name local positions.
+pub struct HubIndex {
+    priv external: Vec<u32>
+    priv offsets: Vec<u32>
+    priv keys: Vec<u32>
+    priv distances: Vec<u64>
+    priv links: Vec<HubLink>
+    priv spans: Vec<HubSpan>
+    priv leaves: Vec<HubLeaf>
+}
+
+pub fn HubIndex.label_count(h: HubIndex) -> u64 { h.keys.len() }
+pub fn HubIndex.node_count(h: HubIndex) -> u32 { h.external.len().to_u32() }
+
+// Child IDs precede their parent. Count first to reject expansion bombs
+// before allocating or walking the leaf lists, even for unused shortcuts.
+priv fn hub_spans(g: ch_format.Packed, max_leaves: u64) -> Vec<HubSpan> fails { Error } {
+    let spans = Vec.with_capacity<HubSpan>(g.arc_count())
+    let end: u64 = 0
+    for i in 0..g.arc_count() {
+        let e = g.arc(i.to_u32())
+        let begin = end
+        if i < g.original_count() {
+            end += 1
+        } else {
+            for child in [e.left,e.right] {
+                if child.to_u64() >= i { fail .BadIndex }
+                let part = spans[child.to_u64()]
+                end += (part.end-part.begin).to_u64()
+            }
+        }
+        if end > max_leaves || end >= ch_format.NO_ID.to_u64() { fail .Capacity }
+        spans.push(HubSpan { weight: e.weight, begin: begin.to_u32(), end: end.to_u32() })
+    }
+    move spans
+}
+
+priv fn hub_leaves(g: ch_format.Packed, spans: [HubSpan], count: u64) -> Vec<HubLeaf> {
+    let leaves = Vec.with_capacity<HubLeaf>(count)
+    for i in 0..g.arc_count() {
+        let e = g.arc(i.to_u32())
+        if i < g.original_count() {
+            leaves.push(HubLeaf { node: e.to, edge: i.to_u32() })
+        } else {
+            for child in [e.left,e.right] {
+                let part = spans[child.to_u64()]
+                for j in part.begin.to_u64()..part.end.to_u64() {
+                    let leaf = leaves[j]
+                    leaves.push(leaf)
+                }
+            }
+        }
+    }
+    move leaves
+}
+
+/// Build from a complete hierarchy returned by ch_format.load_packed.
+/// No graph data, query workload or other input affects these labels.
+pub fn build_hubs(g: ch_format.Packed, limits: HubLimits) -> HubIndex fails { Error } {
+    let n = g.node_count()
+    // Inverse ranks, row boundaries, 24-byte labels, heap, sorted row and spans.
+    let fixed = 44*n+4+16*g.arc_count()
+    if fixed+40*n > limits.bytes || 2*n > limits.labels { fail .Capacity }
+    let spans = hub_spans(g,std.num.min(limits.leaves,(limits.bytes-fixed-40*n)/8))?
+    let count = if spans.is_empty() { 0u64 } else { spans[spans.len()-1].end.to_u64() }
+    let room = (limits.bytes-fixed-8*count)/20
+    // Each direction contains at most one entry per (root rank <= hub rank).
+    let cap = std.num.min(std.num.min(room,limits.labels),std.num.min(n*(n+1),4294967294u64))
+    if cap < 2*n { fail .Capacity }
+    let external = Vec.with_capacity<u32>(n)
+    for i in 0..n { external.push(g.external(i.to_u32())) }
+    let h = HubIndex {
+        external: move external
+        offsets: Vec.with_capacity<u32>(2*n+1)
+        keys: Vec.with_capacity<u32>(cap)
+        distances: Vec.with_capacity<u64>(cap)
+        links: Vec.with_capacity<HubLink>(cap)
+        leaves: hub_leaves(g,spans,count)
+        spans: move spans
+    }
+    let labels = Vec.filled<graph_csr.Label>(n,graph_csr.empty_label())
+    let heap = Vec.filled<u32>(n,0)
+    let row = Vec.with_capacity<u32>(n)
+    let budget = limits.row_entries
+    h.offsets.push(0)
+    for u in 0..n {
+        for reverse in [false,true] {
+            let epoch = h.offsets.len().to_u32()
+            let root = g.rank(u.to_u32())
+            row.clear()
+            hub_search(g,root,reverse,epoch,mut labels.slice_mut(0,n),mut heap.slice_mut(0,n),
+                mut row,mut budget)?
+            if h.keys.len()+row.len() > cap { fail .Capacity }
+            row.sort_unstable_by { x,y => x.cmp(y) }
+            // The heap is empty. Reuse positions as row-local parent slots.
+            for i in 0..row.len() {
+                let rank = row[i]
+                let at = rank.to_u64()
+                let id = labels[at].parent
+                let parent = ch_format.NO_ID
+                if rank != root {
+                    if id.to_u64() >= g.arc_count() { fail .BadIndex }
+                    let e = g.arc(id)
+                    let pred = g.rank(if reverse { e.to } else { e.from })
+                    parent = labels[pred.to_u64()].position
+                    if parent.to_u64() >= i || row[parent.to_u64()] != pred { fail .BadIndex }
+                }
+                labels[at].position = i.to_u32()
+                h.keys.push(rank)
+                h.distances.push(labels[at].distance)
+                h.links.push(HubLink { parent, arc: id })
+            }
+            h.offsets.push(h.keys.len().to_u32())
+        }
+    }
+    move h
+}
+
+// Same rank heap, tie order and strict relaxation as packed search. Stalled
+// vertices stay settled as witnesses but neither expand nor enter the row.
+priv fn hub_search(g: ch_format.Packed, root: u32, reverse: bool, epoch: u32,
+    mut labels: [graph_csr.Label], mut heap: [u32], mut row: Vec<u32>, mut budget: u64) fails { Error } {
+    let size = push_rank(g,mut labels,mut heap,0,epoch,root,0,ch_format.NO_ID)
+    while size != 0 {
+        let rank = pop_rank(g,mut labels,mut heap,size)
+        size -= 1
+        let d = labels[rank.to_u64()].distance
+        let incoming = g.row(rank,!reverse)
+        let stalled = false
+        if incoming.len()/16 > budget { fail .Capacity }
+        budget -= incoming.len()/16
+        for j in 0..(incoming.len()/16) {
+            let p = 16*j
+            let v = std.bytes.load_u32_le(incoming,p).to_u64()
+            if labels[v].epoch != epoch || labels[v].position != ch_format.NO_ID { continue }
+            if graph_csr.add_distance(labels[v].distance,std.bytes.load_u64_le(incoming,p+8)) < d {
+                stalled = true
+                break
+            }
+        }
+        if stalled { continue }
+        row.push(rank)
+        let outgoing = g.row(rank,reverse)
+        if outgoing.len()/16 > budget { fail .Capacity }
+        budget -= outgoing.len()/16
+        for j in 0..(outgoing.len()/16) {
+            let p = 16*j
+            let v = std.bytes.load_u32_le(outgoing,p)
+            let cost = graph_csr.add_distance(d,std.bytes.load_u64_le(outgoing,p+8))
+            let at = v.to_u64()
+            if cost == graph_csr.INF_DIST || (labels[at].epoch == epoch && cost >= labels[at].distance) { continue }
+            size = push_rank(g,mut labels,mut heap,size,epoch,v,cost,std.bytes.load_u32_le(outgoing,p+4))
+        }
+    }
+}

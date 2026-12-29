@@ -76,9 +76,11 @@ export async function loadRouter(module, indexBytes, coordinates = new Uint8Arra
   if (expected.length !== 0 && expected.length !== 32) throw new RangeError("invalid expected identity");
   const compiled = module instanceof WebAssembly.Module ? module : await WebAssembly.compile(bytes(module));
   if (WebAssembly.Module.imports(compiled).length) throw new Error("unexpected Wasm imports");
+  const init = options.clock?.();
   const api = new WebAssembly.Instance(compiled, {}).exports;
   api.__wasm_call_ctors?.();
   if (api.ch_layout_ok() !== 1) throw new Error("incompatible layout");
+  const instantiated = options.clock?.();
   const { n, size, workspace, ranges } = planMemory(index, index.length, coords.length,
     api.memory.buffer.byteLength, options.budget);
   const base = api.blood_alloc(size, 8) >>> 0;
@@ -90,11 +92,17 @@ export async function loadRouter(module, indexBytes, coordinates = new Uint8Arra
   memory.set(expected, ranges.identity.start);
   const ptr = name => base + ranges[name].start;
   const input = ptr("index");
+  const copied = options.clock?.();
   const status = api.ch_validate_packed(input, index.length, ptr("coords"), coords.length,
     ptr("identity"), expected.length, index.length, workspace);
   if (status !== 1) {
     if (status) api.blood_free(base, size);
     throw new Error("packed validation failed (" + status + ")");
+  }
+  if (options.clock) {
+    const validated = options.clock();
+    options.onLoad?.({ instantiate: instantiated - init, allocateCopy: copied - instantiated,
+      validate: validated - copied });
   }
   // Validation may grow linear memory. Discard all earlier views.
   const frozen = api.memory.buffer;
@@ -102,6 +110,7 @@ export async function loadRouter(module, indexBytes, coordinates = new Uint8Arra
   const work = fields.flatMap(([name]) => [ptr(name), ranges[name].count]);
   let active = true;
   const pages = frozen.byteLength / 65536;
+  const empty = new Uint32Array(0);
   function route(src, dst, { stall = true, distanceOnly = false } = {}) {
     if (!active) throw new Error("router is closed");
     u32(src); u32(dst);
@@ -123,7 +132,7 @@ export async function loadRouter(module, indexBytes, coordinates = new Uint8Arra
       active = false;
       throw new Error("invalid output lengths");
     }
-    const copy = (name, length) => new Uint32Array(frozen, ptr(name), length).slice();
+    const copy = (name, length) => length ? new Uint32Array(frozen, ptr(name), length).slice() : empty;
     return { status: code, ...result,
       nodes: copy("nodes", result.nodeCount), edges: copy("edges", result.edgeCount) };
   }

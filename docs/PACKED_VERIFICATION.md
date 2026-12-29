@@ -37,6 +37,15 @@ Hash all distances in pair order as little-endian u64, using u64.MAX for unreach
 | NY rank | 0 | 1,100,172 | `1e3e397dbc656243b4eba05fa6095e21d753c1fc0a20da0d007e0cf16d8e4a98` |
 | BAY rank | 0 | 2,326,868 | `fc098159b8defeeffa8b267b9c29119e9c08efa00d79e25d6d6e41fc37a8ab2d` |
 
+The [raw Dijkstra calculator](../tests/packed/raw_check.cpp) also computed the following checksums directly from the challenge files, keeping every parallel arc. These cover the warmup and tuning trips before any performance comparisons.
+
+| Workload | SHA-256 of distances |
+|---|---|
+| NY warm | `0163d9d301aa949091cf00452aec5fec28952118d4d2d10d5c546488eb0a522a` |
+| BAY warm | `6a71f8856ee673c02d1626b08806f7fcc67329e1f4bbce069ef48eb23a59f6a6` |
+| NY tune | `72b00be751ca9c4c72a6b5e81876e3caa6b39e350a67f289ae4a4912cbbbe821` |
+| BAY tune | `c60c14be818c2b553786650dc1ac58649a1caa5dedd2be223802861ec29a0eae` |
+
 The 768 mixed pairs use the same pair encoding as the final set. The NY digest is `d5791ef3188284ca48dfe7df6d7082d1693e0f7474a24299f43a59898a728330`. BAY is `3de17b7b4da287bf2e0a751f32a073f300ae8d98c87fe66b6edfc919849d8f54`.
 
 The following are Opus's independent predictions for the agreed default order, limits and zero milliseconds per unit. Resolve differences by locating the first differing file section, search decision or path. The text of the specification decides which implementation needs a fix. Settled counts include stalled nodes. Work and path lengths cover the 10,000 final pairs only.

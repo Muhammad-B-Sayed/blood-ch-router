@@ -1,0 +1,95 @@
+namespace cli
+
+@budget(max_heap_allocs: 0)
+priv fn hub_probe(h: ch_query.HubIndex, mut s: ch_query.HubScratch, u: u32, v: u32,
+    distance_only: bool) -> ch_query.Answer fails { ch_query.Error } {
+    ch_query.query_hubs(h,mut s,u,v,distance_only)?
+}
+
+priv fn hub_case(n: u32, raw: [graph_csr.DirectedEdge], order: [u32]) -> u64
+    needs { std.test.Asserts } fails { graph.Error, graph_csr.Error, ch_prep.Error, ch_format.FileError, ch_query.Error } {
+    let g = graph_csr.build_csr(n,raw)?
+    let pkg = package_graph(n,raw)?
+    let table = raw_table(n,raw)
+    let bytes = fixture_bytes(n,raw,order,[],ch_prep.PackOptions {})?
+    let packed = ch_format.load_packed(bytes.index,[],ch_format.Limits {})?
+    let h = ch_query.build_hubs(packed,ch_query.HubLimits {})?
+    let s = ch_query.HubScratch.new(n)
+    let other = ch_query.Scratch.new(n)
+    for i in 0..n.to_u64() {
+        let u = i.to_u32()
+        let expected = checked_row(g,pkg,raw,u)?
+        for j in 0..n.to_u64() {
+            let v = j.to_u32()
+            let a = hub_probe(h,mut s,u,v,false)?
+            assert a.distance == expected[j]
+            assert valid_route(table,n,u,v,a.distance,s.nodes(),s.edges())
+            for stall in [false,true] {
+                let b = ch_query.query_packed(packed,mut other,u,v,ch_query.Mode { stall })?
+                assert a == b
+                assert s.nodes().eq(other.nodes())
+                assert s.edges().eq(other.edges())
+            }
+            let d = hub_probe(h,mut s,u,v,true)?
+            assert d.distance == a.distance && d.meeting == a.meeting
+            assert d.node_count == 0 && d.edge_count == 0
+            assert s.nodes().len() == 0 && s.edges().len() == 0
+        }
+    }
+    assert (try hub_probe(h,mut s,n,0,false)) is .Err(.InvalidNode)
+    assert (try hub_probe(h,mut s,0,n,true)) is .Err(.InvalidNode)
+    h.label_count()
+}
+
+test "hub preserves heap and peak ties, strict stalls and nested replacements" {
+    assert hub_case(0,[],[])? == 0
+    assert hub_case(1,[],[])? == 2
+    let _ = hub_case(4,[arc(0,1,1),arc(0,2,1),arc(1,3,1),arc(2,3,1)],[0u32,2,1,3])?
+    let _ = hub_case(3,[arc(0,2,1),arc(1,0,1),arc(1,2,2)],[2u32,1,0])?
+    let _ = hub_case(4,[arc(0,1,1),arc(1,2,5),arc(1,3,1),arc(3,2,1)],[1u32,3,0,2])?
+    let _ = hub_case(5,[arc(0,1,std.u32.MAX),arc(1,2,std.u32.MAX),arc(2,3,1)],[1u32,2,0,3,4])?
+    for weight in [5u32,2u32] {
+        let raw = [arc(0,1,weight),arc(0,2,1),arc(2,1,1),arc(1,3,8)]
+        let back: Vec<graph_csr.DirectedEdge> = []
+        for e in raw { back.push(arc(e.to,e.from,e.weight)) }
+        let count = if weight == 5 { 13u64 } else { 14u64 }
+        assert hub_case(4,raw,[0u32,1,2,3])? == count
+        assert hub_case(4,back,[0u32,1,2,3])? == count
+    }
+}
+
+test "hub directed masks and generated multigraphs" (seed: u64) {
+    for i in 0..8u64 {
+        let mask = 8*(seed%8)+i
+        let _ = hub_case(3,mask_edges(3,mask,false),[2u32,0,1])?
+    }
+    let n = (2+seed%11).to_u32()
+    let _ = hub_case(n,generated_edges(n,seed),[])?
+}
+
+test "hub capacity refusal and deterministic snapshot" {
+    let bytes = fixture_bytes(3,[arc(0,1,1),arc(1,2,2)],[1u32,0,2],[],ch_prep.PackOptions {})?
+    let g = ch_format.load_packed(bytes.index,[],ch_format.Limits {})?
+    let h = ch_query.build_hubs(g,ch_query.HubLimits {})?
+    let labels = h.label_count()
+    let budget = 44*3+4+16*3+8*4+20*labels
+    for limit in [ch_query.HubLimits { bytes: budget-1 },ch_query.HubLimits { labels: labels-1 },
+        ch_query.HubLimits { leaves: 3 },ch_query.HubLimits { row_entries: 0 }] {
+        assert (try ch_query.build_hubs(g,limit)) is .Err(.Capacity)
+    }
+    let exact = ch_query.build_hubs(g,ch_query.HubLimits { bytes: budget, labels, leaves: 4 })?
+    let a: Vec<u8> = []
+    let b: Vec<u8> = []
+    assert h.snapshot_chunk(mut a,0) == 0
+    assert exact.snapshot_chunk(mut b,0) == 0
+    assert a == b && a.len() == 16+12*3+20*labels+16*3+8*4
+    let s = ch_query.HubScratch.new(2)
+    assert (try hub_probe(h,mut s,0,2,false)) is .Err(.Capacity)
+    assert s.nodes().len() == 0 && s.edges().len() == 0
+    assert hub_probe(h,mut s,0,2,true)?.distance == 3
+    let full = ch_query.HubScratch.new(3)
+    assert hub_probe(h,mut full,0,2,false)?.distance == 3
+    assert (try hub_probe(h,mut full,3,2,false)) is .Err(.InvalidNode)
+    assert full.nodes().len() == 0 && full.edges().len() == 0
+    assert hub_probe(h,mut full,0,2,false)?.distance == 3
+}

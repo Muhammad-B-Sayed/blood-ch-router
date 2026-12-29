@@ -1,0 +1,150 @@
+namespace ch_query
+
+/// Per-caller output and working space. Only the last successful path is visible.
+pub struct HubScratch {
+    priv chain: Vec<u32>
+    priv emitted: Vec<u32>
+    priv route: Vec<u32>
+    priv ids: Vec<u32>
+    priv epoch: u32 = 0
+    priv length: u64 = 0
+}
+
+pub fn HubScratch.new(n: u32) -> HubScratch {
+    let size = n.to_u64()
+    HubScratch {
+        chain: Vec.filled<u32>(size,0)
+        emitted: Vec.filled<u32>(size,0)
+        route: Vec.filled<u32>(size,0)
+        ids: Vec.filled<u32>(size,0)
+    }
+}
+
+pub fn HubScratch.nodes(s: HubScratch) -> [u32] { s.route[0..s.length] }
+pub fn HubScratch.edges(s: HubScratch) -> [u32] {
+    let end = if s.length == 0 { 0u64 } else { s.length-1 }
+    s.ids[0..end]
+}
+
+@derive(Copy)
+priv struct Peak {
+    priv distance: u64 = graph_csr.INF_DIST
+    priv meeting: u32 = ch_format.NO_ID
+    priv forward: u64 = 0
+    priv backward: u64 = 0
+}
+
+// Scan only the keys until the two lists agree. A rank is never a tie breaker.
+priv fn intersect_hubs(h: HubIndex, f: u64, b: u64) -> Peak {
+    let i = h.offsets[f].to_u64()
+    let j = h.offsets[b].to_u64()
+    let end_f = h.offsets[f+1].to_u64()
+    let end_b = h.offsets[b+1].to_u64()
+    let best = Peak {}
+    while i < end_f && j < end_b {
+        let x = h.keys[i]
+        let y = h.keys[j]
+        if x < y {
+            i += 1
+        } else if y < x {
+            j += 1
+        } else {
+            let d = graph_csr.add_distance(h.distances[i],h.distances[j])
+            if d <= best.distance && d != graph_csr.INF_DIST {
+                let node = h.external[x.to_u64()]
+                if d < best.distance || node < best.meeting {
+                    best = Peak { distance: d, meeting: node, forward: i, backward: j }
+                }
+            }
+            i += 1
+            j += 1
+        }
+    }
+    best
+}
+
+pub fn query_hubs(h: HubIndex, mut s: HubScratch, src: u32, dst: u32, distance_only: bool) -> Answer fails { Error } {
+    s.length = 0
+    let n = h.external.len()
+    if src.to_u64() >= n || dst.to_u64() >= n { fail .InvalidNode }
+    if !distance_only && s.route.len() < n { fail .Capacity }
+    if src == dst {
+        if !distance_only {
+            s.route[0] = src
+            s.length = 1
+        }
+        return Answer { distance: 0, meeting: src, node_count: s.length.to_u32(), edge_count: 0 }
+    }
+    let f = 2*src.to_u64()
+    let b = 2*dst.to_u64()+1
+    let peak = intersect_hubs(h,f,b)
+    if distance_only || peak.distance == graph_csr.INF_DIST {
+        return Answer { distance: peak.distance, meeting: peak.meeting, node_count: 0, edge_count: 0 }
+    }
+    hub_path(h,mut s,src,dst,peak,h.offsets[f].to_u64(),h.offsets[b].to_u64())?
+}
+
+@derive(Copy)
+priv struct HubOutput {
+    priv length: u64 = 1
+    priv cost: u64 = 0
+}
+
+// Each span is exactly the left then right expansion of a validated arc.
+// The index owns the copies, so the original CH01 can be released after build.
+priv fn emit_span(h: HubIndex, mut s: HubScratch, id: u32, mut out: HubOutput) fails { Error } {
+    let span = h.spans[id.to_u64()]
+    let begin = span.begin.to_u64()
+    let end = span.end.to_u64()
+    if out.length+(end-begin) > h.external.len() { fail .NodeLimit }
+    for j in begin..end {
+        let leaf = h.leaves[j]
+        let v = leaf.node.to_u64()
+        if s.emitted[v] == s.epoch { fail .Repeat }
+        s.emitted[v] = s.epoch
+        s.ids[out.length-1] = leaf.edge
+        s.route[out.length] = leaf.node
+        out.length += 1
+    }
+    out.cost = graph_csr.add_distance(out.cost,span.weight)
+}
+
+priv fn hub_path(h: HubIndex, mut s: HubScratch, src: u32, dst: u32, peak: Peak,
+    f: u64, b: u64) -> Answer fails { Error } {
+    if s.epoch == std.u32.MAX {
+        for i in 0..s.emitted.len() { s.emitted[i] = 0 }
+        s.epoch = 0
+    }
+    s.epoch += 1
+    s.route[0] = src
+    s.emitted[src.to_u64()] = s.epoch
+    let max_chain = h.external.len()-1
+    let count: u64 = 0
+    let pos = peak.forward
+    while pos != f {
+        if count >= max_chain { fail .ChainLimit }
+        let link = h.links[pos]
+        s.chain[count] = link.arc
+        count += 1
+        pos = f+link.parent.to_u64()
+    }
+    let out = HubOutput {}
+    let left = count
+    while left > 0 {
+        left -= 1
+        let id = s.chain[left]
+        emit_span(h,mut s,id,mut out)?
+    }
+    pos = peak.backward
+    while pos != b {
+        if count >= max_chain { fail .ChainLimit }
+        let link = h.links[pos]
+        emit_span(h,mut s,link.arc,mut out)?
+        count += 1
+        pos = b+link.parent.to_u64()
+    }
+    if s.route[out.length-1] != dst || out.cost != peak.distance { fail .BadIndex }
+    s.length = out.length
+    Answer { distance: peak.distance, meeting: peak.meeting,
+        node_count: out.length.to_u32(), edge_count: (out.length-1).to_u32() }
+}

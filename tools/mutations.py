@@ -9,6 +9,21 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 # id -> (source, exact original, planted fault, test name)
 CASES = {
+    "hub-equal-stall": (
+        "ch_query/hub_build.blood", "incoming,p+8)) < d", "incoming,p+8)) <= d",
+        "hub preserves heap and peak ties"),
+    "hub-peak-tie": (
+        "ch_query/hub.blood", "node < best.meeting", "node > best.meeting",
+        "hub preserves heap and peak ties"),
+    "hub-wrong-direction": (
+        "ch_query/hub_build.blood", "g.row(rank,!reverse)", "g.row(rank,reverse)",
+        "hub preserves heap and peak ties"),
+    "hub-skip-wrap": (
+        "ch_query/hub.blood", "s.emitted[i] = 0", "s.emitted[i] = 3",
+        "hub wrap clears all stamps and failed expansion hides output"),
+    "reference-early-exit": (
+        "graph_csr/reference.blood", "if u == dst { return cost }",
+        "if u != dst { return cost }","targeted Dijkstra reuses its queue"),
     "heap-tie": (
         "graph_csr/heap.blood",
         "a == b && u < v",
@@ -249,6 +264,8 @@ def main():
                 "packed-rank-heap", "packed-rank-meeting", "packed-equal-forward", "packed-equal-backward",
                 "packed-row-forward", "packed-row-backward"
             } else test
+            if case in {"hub-equal-stall", "hub-peak-tie"}:
+                expected = "cli:cli.hub_case "
             failure = next((line for line in out.splitlines()
                             if "blood failure: assert failed in " in line and expected in line), None)
             if status != 1 or "failed=1" not in out or failure is None:

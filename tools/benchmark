@@ -12,7 +12,7 @@ reserve() {
 }
 run_regions() {
   for region in NY BAY; do
-    reserve bench python3 bench/measure.py "$1" "$region"
+    reserve bench python3 tools/reservation.py "$region" "$1"
   done
 }
 case "${1:-}" in

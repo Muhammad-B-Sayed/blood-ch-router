@@ -1,0 +1,384 @@
+{
+  "blood-four": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 104784,
+      "VmRSS": 104784
+    },
+    "first": {
+      "distance": 31458,
+      "path": 52227
+    },
+    "ns": {
+      "load": 147294079
+    },
+    "residentKiB": {
+      "VmHWM": 104708,
+      "VmRSS": 104708
+    },
+    "snapshotBytes": 63458808
+  },
+  "fast": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 224048,
+      "VmRSS": 224048
+    },
+    "first": {
+      "path": 49322
+    },
+    "ns": {
+      "build": 3182803277,
+      "serialize": 30333756
+    },
+    "residentKiB": {
+      "VmHWM": 224048,
+      "VmRSS": 224048
+    },
+    "snapshotBytes": 62062064
+  },
+  "faster": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 183608,
+      "VmRSS": 168784
+    },
+    "first": {
+      "distance": 39484,
+      "path": 52048
+    },
+    "ns": {
+      "build": 1708123309,
+      "serialize": 39611705
+    },
+    "residentKiB": {
+      "VmHWM": 183608,
+      "VmRSS": 168784
+    },
+    "snapshotBytes": 32820047
+  },
+  "faster-hub": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 1777168,
+      "VmRSS": 1744672
+    },
+    "first": {
+      "distance": 911,
+      "path": 104014
+    },
+    "ns": {
+      "build": 3140784374,
+      "labels": 4224727723,
+      "serialize": 823269322
+    },
+    "residentKiB": {
+      "VmHWM": 1777168,
+      "VmRSS": 1744672
+    },
+    "snapshotBytes": 620127389
+  },
+  "hub": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 775340,
+      "VmRSS": 775340
+    },
+    "first": {
+      "distance": 2144,
+      "path": 12854
+    },
+    "ns": {
+      "build": 3362508665,
+      "serialize": 655682981
+    },
+    "residentKiB": {
+      "VmHWM": 775340,
+      "VmRSS": 775340
+    },
+    "snapshotBytes": 710682528
+  },
+  "kit": {
+    "clockNs": 30,
+    "endKiB": {
+      "VmHWM": 134108,
+      "VmRSS": 134108
+    },
+    "first": {
+      "distance": 19647,
+      "path": 42329
+    },
+    "ns": {
+      "build": 174418968,
+      "customize": 43875774,
+      "order-input": 3236699,
+      "serialize": 12950381
+    },
+    "residentKiB": {
+      "VmHWM": 134048,
+      "VmRSS": 134048
+    },
+    "snapshotBytes": 22429064
+  },
+  "kit-directed": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 239340,
+      "VmRSS": 239340
+    },
+    "first": {
+      "distance": 15369,
+      "path": 33904
+    },
+    "ns": {
+      "build": 179061064,
+      "customize": 253096861,
+      "order-input": 3545746,
+      "serialize": 10158544
+    },
+    "residentKiB": {
+      "VmHWM": 239340,
+      "VmRSS": 239340
+    },
+    "snapshotBytes": 18774440
+  },
+  "kit-perfect": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 172980,
+      "VmRSS": 172980
+    },
+    "first": {
+      "distance": 17383,
+      "path": 39374
+    },
+    "ns": {
+      "build": 177670425,
+      "customize": 102316226,
+      "order-input": 3565684,
+      "serialize": 10757333
+    },
+    "residentKiB": {
+      "VmHWM": 172928,
+      "VmRSS": 172928
+    },
+    "snapshotBytes": 18774440
+  },
+  "rk": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 138132,
+      "VmRSS": 110316
+    },
+    "first": {
+      "distance": 14247,
+      "path": 21770
+    },
+    "ns": {
+      "build": 3482563961,
+      "serialize": 3134217
+    },
+    "residentKiB": {
+      "VmHWM": 138132,
+      "VmRSS": 110316
+    },
+    "snapshotBytes": 27149800
+  },
+  "rk-cch": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 95104,
+      "VmRSS": 95104
+    },
+    "first": {
+      "distance": 15309,
+      "path": 54863
+    },
+    "ns": {
+      "build": 97585665,
+      "customize": 25792531,
+      "order": 4461490299,
+      "serialize": 1854596
+    },
+    "residentKiB": {
+      "VmHWM": 95040,
+      "VmRSS": 95040
+    },
+    "snapshotBytes": 16500484
+  },
+  "rk-cch-common": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 87856,
+      "VmRSS": 87856
+    },
+    "first": {
+      "distance": 16120,
+      "path": 58599
+    },
+    "ns": {
+      "build": 95387998,
+      "customize": 25045876,
+      "order": 153657,
+      "serialize": 1584631
+    },
+    "residentKiB": {
+      "VmHWM": 87856,
+      "VmRSS": 87856
+    },
+    "snapshotBytes": 16500484
+  },
+  "rk-perfect": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 127596,
+      "VmRSS": 127596
+    },
+    "first": {
+      "distance": 42420,
+      "path": 38202
+    },
+    "ns": {
+      "build": 104015090,
+      "customize": 173787820,
+      "order": 4795445745,
+      "serialize": 4706916
+    },
+    "residentKiB": {
+      "VmHWM": 127596,
+      "VmRSS": 127596
+    },
+    "snapshotBytes": 33926760
+  },
+  "rk-perfect-common": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 120716,
+      "VmRSS": 120716
+    },
+    "first": {
+      "distance": 31119,
+      "path": 30296
+    },
+    "ns": {
+      "build": 95300074,
+      "customize": 158312320,
+      "order": 155571,
+      "serialize": 3208316
+    },
+    "residentKiB": {
+      "VmHWM": 120716,
+      "VmRSS": 120716
+    },
+    "snapshotBytes": 33926760
+  },
+  "rode": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 154708,
+      "VmRSS": 134888
+    },
+    "first": {
+      "path": 74599
+    },
+    "ns": {
+      "build": 116206654,
+      "customize": 25029815,
+      "order": 6009932361,
+      "serialize": 9444330
+    },
+    "residentKiB": {
+      "VmHWM": 154708,
+      "VmRSS": 134888
+    },
+    "snapshotBytes": 16501664
+  },
+  "rode-common": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 147472,
+      "VmRSS": 122680
+    },
+    "first": {
+      "path": 66815
+    },
+    "ns": {
+      "build": 124883058,
+      "customize": 32065563,
+      "order": 1188982,
+      "serialize": 9026979
+    },
+    "residentKiB": {
+      "VmHWM": 147472,
+      "VmRSS": 122680
+    },
+    "snapshotBytes": 16500524
+  },
+  "rs": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 98844,
+      "VmRSS": 98844
+    },
+    "first": {
+      "distance": 19266,
+      "path": 52999
+    },
+    "ns": {
+      "build": 39674762,
+      "customize": 36791274,
+      "order": 778613630,
+      "serialize": 8586396
+    },
+    "residentKiB": {
+      "VmHWM": 98844,
+      "VmRSS": 98844
+    },
+    "snapshotBytes": 15887516
+  },
+  "rs-common": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 90288,
+      "VmRSS": 90288
+    },
+    "first": {
+      "distance": 19797,
+      "path": 53871
+    },
+    "ns": {
+      "build": 49396140,
+      "customize": 36650131,
+      "order": 463116,
+      "serialize": 8997614
+    },
+    "residentKiB": {
+      "VmHWM": 90288,
+      "VmRSS": 90288
+    },
+    "snapshotBytes": 16500524
+  },
+  "wasm": {
+    "clockNs": 20,
+    "endKiB": {
+      "VmHWM": 249352,
+      "VmRSS": 247912
+    },
+    "first": {
+      "distance": 671144,
+      "path": 173003
+    },
+    "ns": {
+      "allocateCopy": 34575553,
+      "compile": 450271,
+      "instantiate": 79900,
+      "layout-call": 28,
+      "validate": 357338224
+    },
+    "residentKiB": {
+      "VmHWM": 230160,
+      "VmRSS": 230160
+    },
+    "snapshotBytes": 63458808
+  }
+}

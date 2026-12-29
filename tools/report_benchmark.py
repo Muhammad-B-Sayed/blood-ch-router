@@ -6,7 +6,7 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from audit import replay_region, report, verify_trials
+from audit import replay_region, report, verify_trials, verify_inputs
 from freeze import MODES, REGION_NAMES, REGIONS, ROOT, load, require
 from measure import summary
 from tune import TRIALS
@@ -133,7 +133,7 @@ def region_results(frozen, region):
 def main():
     frozen = load(ROOT / "final.json")
     selected = verify_trials()
-    require(selected == frozen["selection"], "selection mismatch")
+    verify_inputs(frozen, selected)
     print("# Regional measurements\n")
     print(
         f"CPU {frozen['cpu']}. Linux {frozen['kernel']}. "
@@ -158,6 +158,8 @@ def main():
     columns = [r + "-" + m for r in REGION_NAMES for m in MODES]
     rows = []
     for tag in (*TRIALS, "confirmation"):
+        if tag == "confirmation" and not load(ROOT / "selection.json")["accepted"]:
+            continue
         cells = load(ROOT / "trials" / tag / "cells.json")
         rows.append(
             [tag, *[f"{cells[key]['gain']:.2f}% / {cells[key]['wins']}" for key in columns]]

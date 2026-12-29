@@ -71,6 +71,24 @@ def rss(pid):
     }
 
 
+def bind_threads(pid, initial=False):
+    # The Linux scheduler pins individual threads. Include compiler,
+    # collector and thread-pool workers, even if they are currently idle.
+    tasks = Path(f"/proc/{pid}/task")
+    for tid in tasks.iterdir():
+        try:
+            if initial:
+                os.sched_setaffinity(int(tid.name), {CORE})
+            require(os.sched_getaffinity(int(tid.name)) == {CORE}, "server CPU affinity changed")
+        except ProcessLookupError:
+            if int(tid.name) == pid:
+                raise
+
+
+def seal(folder):
+    create(folder / "complete.json", {x.name: digest(x) for x in folder.iterdir()})
+
+
 class Engine:
     def __init__(self, region, engine, folder, stack, info):
         self.name = engine
@@ -95,9 +113,8 @@ class Engine:
                 break
             stages[line[1]] = int(line[2])
         require(line == ["ready", str(info["arcs"])], f"{engine} wrong size {line}")
-        # Pin only the calling thread after two-core preparation. The
-        # paused processes are waiting for stdin throughout every other block.
-        os.sched_setaffinity(self.p.pid, {CORE})
+        bind_threads(self.p.pid, True)
+        bind_threads(self.p.pid)
         index = index_path(root, engine, self.output)
         require(
             index_hash(engine, index) == info["index"], f"{region} {engine} rebuilt index changed"
@@ -133,7 +150,7 @@ class Engine:
         return line
 
     def ask(self, op, group, kind):
-        require(os.sched_getaffinity(self.p.pid) == {CORE}, "CPU affinity changed")
+        bind_threads(self.p.pid)
         print(op, group, kind, file=self.p.stdin, flush=True)
         return self.response()
 
@@ -222,19 +239,36 @@ class Trace:
 def final(region, frozen):
     dest = ROOT / "final" / region
     trace = Trace(dest)
-    engines = dict.fromkeys(frozen["main"] + frozen["shared"])
-    with servers(region, {n: n for n in engines}, frozen, BUILD / "run" / region) as pool:
-        with trace.write() as emit:
-            for category, kind, group, repeat, position, name in workload(frozen):
+    # Only the three KIT processes are reused across both categories.
+    meta = {}
+    pool = {}
+    with contextlib.ExitStack() as stack, trace.write() as emit:
+        for category in ("main", "shared"):
+            for name in frozen[category]:
+                if name in pool:
+                    continue
+                folder = BUILD / "run" / region / name
+                folder.mkdir(parents=True)
+                print(region, name, "starting", flush=True)
+                pool[name] = Engine(
+                    region, name, folder, stack, frozen["regions"][region]["indexes"][name]
+                )
+            for block, kind, group, repeat, position, name in workload(frozen):
+                if block != category:
+                    continue
                 if position == 0:
                     print(region, category, kind, group, repeat, flush=True)
                 row, samples = pool[name].block(group, kind)
                 row.update(category=category, repeat=repeat, position=position)
                 emit(row, samples)
-        for engine in pool.values():
-            engine.finish(["warm", "final", "rank"])
-        create(dest / "engines.json", {key: p.meta for key, p in pool.items()})
-    create(dest / "complete.json", {x.name: digest(x) for x in dest.iterdir()})
+            for name in list(pool):
+                if category == "main" and name in frozen["shared"]:
+                    continue
+                server = pool.pop(name)
+                server.finish(["warm", "final", "rank"])
+                meta[name] = server.meta
+    create(dest / "engines.json", meta)
+    seal(dest)
 
 
 def reference(region):
@@ -279,8 +313,9 @@ def reference(region):
         expected_cost, _, n = struct.unpack_from("<QII", data, offset)
         require(expected_cost == cost, "reference changed")
         offset += 16 + 4 * (n + max(0, n - 1))
-    times = struct.unpack("<QQ", (root / "prepare.times").read_bytes())
-    create(dest / "raw.json", dict(rows=rows, buildNs=times[0], packNs=times[1]))
+    times = struct.unpack("<QQQ", (root / "prepare.times").read_bytes())
+    create(dest / "raw.json", dict(rows=rows, buildNs=times[0], packNs=times[1], clockNs=times[2]))
+    seal(dest)
 
 
 if __name__ == "__main__":

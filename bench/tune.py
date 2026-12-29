@@ -3,7 +3,7 @@
 from statistics import median
 
 from freeze import BUILD, MODES, REGION_NAMES, ROOT, create, require, verify
-from measure import Trace, pin, servers
+from measure import Trace, pin, servers, seal
 
 TRIALS = ("off", "four", "split", "lean")
 
@@ -41,6 +41,7 @@ def decision(cells):
 def experiment(frozen, tag, candidate):
     trace = Trace(ROOT / "trials" / tag)
     cells = {}
+    metadata = {}
     with trace.write() as emit:
         for region in REGION_NAMES:
             engines = {"A": "blood", "B": "blood", "C": candidate}
@@ -77,7 +78,10 @@ def experiment(frozen, tag, candidate):
                     print(tag, name, result, flush=True)
                 for server in pool.values():
                     server.finish(["tune"])
+                metadata[region] = {label: server.meta for label, server in pool.items()}
+    create(trace.folder / "engines.json", metadata)
     create(trace.folder / "cells.json", cells)
+    seal(trace.folder)
     return cells
 
 
@@ -94,7 +98,7 @@ def main():
         candidate = "blood-off"
     else:
         candidate = "-".join(["blood", *accepted])
-    confirmed = decision(experiment(frozen, "confirmation", candidate))
+    confirmed = bool(accepted) and decision(experiment(frozen, "confirmation", candidate))
     selected = candidate if confirmed else "blood"
     create(
         ROOT / "selection.json",

@@ -479,20 +479,21 @@ fn main() {
             };
             inverse(structure.node_order().order(), n);
             r.stage("build", t);
-            if common {
-                assert_eq!(
-                    structure.node_order().order(),
-                    words(&r.root.join("common.bin"))
-                );
-            } else if base == "kit" && !r.timed {
+            if args[4] == "order" {
+                assert_eq!(r.name, "kit");
                 let p = structure
                     .node_order()
                     .order()
                     .iter()
                     .flat_map(|x| x.to_le_bytes())
                     .collect::<Vec<_>>();
-                fs::write(r.root.join("common.bin"), p).unwrap();
+                fs::write(&r.out, p).unwrap();
+                return;
             }
+            assert_eq!(
+                structure.node_order().order(),
+                words(&r.root.join("common.bin"))
+            );
             let t = Instant::now();
             if base == "kit-directed" {
                 let directed = structure.to_directed_cch();

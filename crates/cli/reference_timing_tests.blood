@@ -44,6 +44,13 @@ test "reference comparison sample" (seed: u64) {
         let stages: Vec<u8> = []
         stages.push_u64_le(made-start)
         stages.push_u64_le(packed-made)
+        let deltas = Vec.with_capacity<u64>(1024)
+        for _ in 0..1024u64 {
+            let before = std.sys.Clock.now()
+            deltas.push(std.sys.Clock.now()-before)
+        }
+        deltas.sort_unstable_by { x,y => x.cmp(y) }
+        stages.push_u64_le(deltas[511])
         std.sys.Fs.write(std.path.join(dir,"prepare.times"),stages)?
         let s = graph_csr.Reference.new(raw.node_count())
         let bytes = std.sys.Fs.read(std.path.join(dir,"roads.ch01"))?
@@ -51,28 +58,44 @@ test "reference comparison sample" (seed: u64) {
         let g = ch_format.load_packed(bytes,[],ch_format.Limits {})?
         let scratch = ch_query.Scratch.new(raw.node_count())
         let mode = ch_query.Mode { limits: ch_query.Options { distance_only: true } }
-        let rows: Vec<u8> = []
-        for phase in ["warm","final"] {
-            let pairs = std.sys.Fs.read(std.path.join(dir,"$phase.bin"))?
-            let count = if phase == "warm" { 8u64 } else { 128u64 }
-            for i in 0..count {
-                let u = std.bytes.load_u32_le(pairs,i*8)
-                let v = std.bytes.load_u32_le(pairs,i*8+4)
-                let first = std.sys.Clock.now()
-                let point = timed_cost(raw,mut s,u,v)?
-                let second = std.sys.Clock.now()
-                let fast = ch_query.query_packed(g,mut scratch,u,v,mode)?
-                let third = std.sys.Clock.now()
-                let row = pkg.dijkstra_u64(graph.NodeId.from_u32(u))?
-                let fourth = std.sys.Clock.now()
-                assert point == fast.distance && point == (row.distance(graph.NodeId.from_u32(v)) ?? std.u64.MAX)
-                if phase == "final" {
-                    rows.push_u64_le(point)
-                    rows.push_u64_le(second-first)
-                    rows.push_u64_le(third-second)
-                    rows.push_u64_le(fourth-third)
+        let warm = std.sys.Fs.read(std.path.join(dir,"warm.bin"))?
+        let pairs = std.sys.Fs.read(std.path.join(dir,"final.bin"))?
+        assert warm.len() == 8192 && pairs.len() == 80000
+        let results = Vec.filled<u64>(384,0)
+        let samples = Vec.filled<u64>(384,0)
+        // Complete each engine's warmup and sample before touching another
+        // engine's queue or labels. Keep allocation probes in the unit test.
+        for engine in 0..3u64 {
+            let count = if engine == 1 { 1024u64 } else { 8u64 }
+            for i in 0..(count+128) {
+                let data = if i < count { warm.view_of() } else { pairs.view_of() }
+                let pos = if i < count { i } else { i-count }
+                let u = std.bytes.load_u32_le(data,pos*8)
+                let v = std.bytes.load_u32_le(data,pos*8+4)
+                let at = engine*128+(pos%128)
+                if engine == 0 {
+                    let begin = std.sys.Clock.now()
+                    let d = graph_csr.cost_to(raw,mut s,u,v)?
+                    samples[at] = std.sys.Clock.now()-begin
+                    results[at] = d
+                } else if engine == 1 {
+                    let begin = std.sys.Clock.now()
+                    let answer = ch_query.query_packed(g,mut scratch,u,v,mode)?
+                    samples[at] = std.sys.Clock.now()-begin
+                    results[at] = answer.distance
+                } else {
+                    let begin = std.sys.Clock.now()
+                    let row = pkg.dijkstra_u64(graph.NodeId.from_u32(u))?
+                    samples[at] = std.sys.Clock.now()-begin
+                    results[at] = row.distance(graph.NodeId.from_u32(v)) ?? std.u64.MAX
                 }
             }
+        }
+        let rows: Vec<u8> = []
+        for i in 0..128u64 {
+            assert results[i] == results[128+i] && results[i] == results[256+i]
+            rows.push_u64_le(results[i])
+            for j in 0..3u64 { rows.push_u64_le(samples[128*j+i]) }
         }
         assert rows.len() == 4096
         std.sys.Fs.write(std.path.join(dir,"sample.times"),rows)?

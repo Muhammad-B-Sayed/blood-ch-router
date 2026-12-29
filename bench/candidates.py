@@ -78,6 +78,13 @@ pub struct Hot {
             "heap[labels.len()+u] = parent\n    labels[u] = Hot { distance: cost,",
         )
     )
+    abi = root / "wasm_kernel/lib.blood"
+    abi.write_text(
+        abi.read_text().replace(
+            "std.mem.align_of<graph_csr.Label>() == 8 {",
+            "std.mem.align_of<graph_csr.Label>() == 8 && std.mem.size_of<ch_query.Hot>() == 16 && std.mem.align_of<ch_query.Hot>() == 8 {",
+        )
+    )
     path = root / "wasm_kernel/packed.blood"
     path.write_text(path.read_text().replace("graph_csr.Label", "ch_query.Hot"))
 

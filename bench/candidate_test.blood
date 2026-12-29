@@ -1,0 +1,64 @@
+namespace ch_query
+
+// This file is installed only in the temporary source copy. Exercise the
+// sliced entry itself even when the candidate has a different label layout.
+@budget(max_heap_allocs: 0)
+priv fn variant_run(g: ch_format.Packed, mode: Mode, mut f: [graph_csr.Label],
+    mut b: [graph_csr.Label], mut stack: [u32], mut chain: [u32], mut fq: [u32], mut bq: [u32], mut emitted: [u32],
+    mut epoch: [u32], mut nodes: [u32], mut edges: [u32]) -> Answer fails { Error } {
+    let work = Work {}
+    run_packed(g,0,3,mut f,mut b,mut fq,mut bq,mut chain,mut stack,
+        mut emitted,mut epoch,mut nodes,mut edges,mode,mut work)?
+}
+
+test "isolated candidate allocation wrap and limits" {
+    let bytes: Vec<u8> = [FIXTURE]
+    let g = ch_format.load_packed(bytes,[],ch_format.Limits {})?
+    let f = Vec.filled<graph_csr.Label>(5,graph_csr.empty_label())
+    let b = Vec.filled<graph_csr.Label>(5,graph_csr.empty_label())
+    let stack = Vec.filled<u32>(4,0)
+    let chain = Vec.filled<u32>(4,0)
+    let fq = Vec.filled<u32>(10,0)
+    let bq = Vec.filled<u32>(10,0)
+    let emitted = Vec.filled<u32>(5,1)
+    let epoch = Vec.filled<u32>(1,std.u32.MAX)
+    let nodes = Vec.filled<u32>(4,0)
+    let edges = Vec.filled<u32>(4,0)
+    f[4].epoch = 1
+    b[4].epoch = 1
+    for stall in [true,false] {
+        for options in [Options {},Options { distance_only: true },Options { max_visits: 1 },
+            Options { max_stack: 1 },Options { max_edges: 1 },Options { max_chain: 0 },
+            Options { max_nodes: 1 }] {
+            let mode = Mode { stall, limits: options }
+            let result = try variant_run(g,mode,mut f.slice_mut(0,5),mut b.slice_mut(0,5),
+                mut stack.slice_mut(0,4),mut chain.slice_mut(0,4),
+                mut fq.slice_mut(0,10),mut bq.slice_mut(0,10),mut emitted.slice_mut(0,5),
+                mut epoch.slice_mut(0,1),mut nodes.slice_mut(0,4),mut edges.slice_mut(0,4))
+            if options.max_visits == 1 {
+                assert result is .Err(.VisitLimit)
+            } else if options.max_stack == 1 {
+                assert result is .Err(.StackLimit)
+            } else if options.max_edges == 1 {
+                assert result is .Err(.EdgeLimit)
+            } else if options.max_chain == 0 {
+                assert result is .Err(.ChainLimit)
+            } else if options.max_nodes == 1 {
+                assert result is .Err(.NodeLimit)
+            } else {
+                let .Ok(a) = result else {
+                    assert false
+                    return
+                }
+                assert a.distance == 8589934591
+                if options.distance_only {
+                    assert a.node_count == 0
+                } else {
+                    assert a.node_count == 4 && nodes[3] == 3 && edges[2] == 2
+                }
+            }
+            assert f[4].epoch == 0 && b[4].epoch == 0 && emitted[4] == 0
+        }
+    }
+    assert epoch[0] == 14
+}

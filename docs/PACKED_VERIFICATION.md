@@ -64,6 +64,8 @@ The following are Opus's independent predictions for the agreed default order, l
 
 ## M4 input and timing rules
 
+The KIT construction step fixes the order before any comparison. Hash the external IDs in ascending rank order as little-endian u32. Check the same SHA-256 at every load. NY uses `8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c` and BAY uses `4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44`.
+
 Compare the canonical edge stream on both regions before building. The graphs happen to be symmetric after deduplication. Also test every adapter on a one-way diamond with a cheaper parallel arc, unequal reverse costs and an isolated vertex. Require exact valid-domain answers. Prove rival sums fit their sentinel ranges or exclude those results.
 
 Use the [pair generator](../tests/packed/pairs.py) with disjoint warmup, tuning and final cases in that order. The SHA-256 stream uses the exact labels in the script and a zero-based little-endian u64 block number. Skip values at or above the last full multiple to avoid bias. Retain the random draw order. The digest covers consecutive external source and target IDs encoded as two little-endian u32 values per pair. Do not include a count or any header. Require these exact counts and fingerprints.

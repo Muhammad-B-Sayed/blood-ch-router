@@ -14,6 +14,7 @@ from qualify import (
     CH,
     COMMON,
     ORDERS,
+    SHARED_ORDER,
     REGIONS,
     SPEC,
     VARIANTS,
@@ -58,6 +59,7 @@ def inputs(region):
         name: digest(root / name)
         for name in [
             "roads.ch01",
+            "final.answers",
             "graph.bin",
             "coords.bin",
             "common.bin",
@@ -78,7 +80,8 @@ def inputs(region):
     require(files["roads.ch01"] in SPEC and files["order.bin"] == ORDERS[region], "index/order")
     order = (root / "common.bin").read_bytes()
     require(
-        len(order) == n * 4
+        files["common.bin"] == SHARED_ORDER[region]
+        and len(order) == n * 4
         and sorted(x[0] for x in struct.iter_unpack("<I", order)) == list(range(n)),
         "common order is not a permutation",
     )
@@ -107,6 +110,20 @@ def inputs(region):
     require(
         struct.pack("<768I", *rank_order) == (root / "rank-groups.bin").read_bytes(), "rank mix"
     )
+    answers = (root / "final.answers").read_bytes()
+    costs = bytearray()
+    p = 0
+    for _ in range(SIZES["final"]):
+        d, _, count = struct.unpack_from("<QII", answers, p)
+        costs.extend(struct.pack("<Q", d))
+        p += 16 + 4 * (count + max(0, count - 1))
+    from qualify import expected
+
+    require(
+        p + 112 == len(answers) and hashlib.sha256(costs).hexdigest() == expected(region, "final"),
+        "wrong reference answers",
+    )
+    files["sampleCosts"] = hashlib.sha256(costs[: 128 * 8]).hexdigest()
     return files
 
 
@@ -155,7 +172,8 @@ def manifest(phase, selected):
             "--exclude-standard",
             "--",
             "crates",
-            "bench/rust",
+            "bench",
+            ":(exclude)bench/results",
             "tests/packed",
         ),
         "uncommitted input",
@@ -199,6 +217,16 @@ def manifest(phase, selected):
                 if e != "kit-perfect":
                     checked("tiny", e, "qualify")
                 require(debug["index"] == info["index"], f"{region} {e} debug/release differ")
+            if e.startswith("blood"):
+                directory = BUILD / "release/directed" / e
+                gate = load(directory / "gate.json")
+                require(
+                    gate["artifacts"] == info["artifacts"]
+                    and gate["directed"] == digest(directory / "ok.json")
+                    and gate["test"] == digest(Path("bench/candidate_test.blood")),
+                    "missing candidate safety and directed checks",
+                )
+                info["directed"] = gate["directed"]
             if e.startswith("blood-"):
                 base = indexes.get("blood") or checked(region, "blood", "release")
                 for key, (cert, work) in info["certificates"].items():

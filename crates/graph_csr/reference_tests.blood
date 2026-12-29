@@ -1,0 +1,14 @@
+namespace graph_csr
+
+test "reference clears every stamp before epoch one" {
+    let g = build_csr(3,[DirectedEdge { from: 0, to: 1, weight: 7 }])?
+    let s = Reference.new(4)
+    s.epoch = std.u32.MAX
+    for label in mut s.labels {
+        label.epoch = 1
+        label.distance = 0
+    }
+    assert cost_to(g,mut s,0,1)? == 7
+    assert s.epoch == 1 && s.labels[3].epoch == 0
+    assert cost_to(g,mut s,1,0)? == INF_DIST
+}

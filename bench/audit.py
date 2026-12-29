@@ -14,6 +14,15 @@ from qualify import digest
 from tune import TRIALS, decision, evaluate, orders
 
 
+def check_files(folder, expected):
+    files = load(folder / "complete.json")
+    require(
+        set(files) == set(expected)
+        and all(digest(folder / key) == value for key, value in files.items()),
+        f"{folder} missing or changed data",
+    )
+
+
 def records(folder):
     with (
         gzip.open(folder / "samples.bin.gz", "rb") as raw,
@@ -33,6 +42,10 @@ def records(folder):
 
 def replay_trial(tag, candidate):
     path = ROOT / "trials" / tag
+    check_files(path, ["engines.json", "passes.jsonl", "samples.bin.gz", "cells.json"])
+    metadata = load(path / "engines.json")
+    for region in REGION_NAMES:
+        require(set(metadata[region]) == set("ABC"), "unrecorded trial engine")
     rows = records(path)
 
     def replay(region, kind, attempt):
@@ -87,7 +100,7 @@ def replay_trial(tag, candidate):
 def verify_trials():
     accepted = [tag for tag in TRIALS if replay_trial(tag, "blood-" + tag)]
     candidate = "blood-off" if "off" in accepted else "-".join(["blood", *accepted])
-    confirmed = replay_trial("confirmation", candidate)
+    confirmed = bool(accepted) and replay_trial("confirmation", candidate)
     selected = candidate if confirmed else "blood"
     require(
         load(ROOT / "selection.json")
@@ -95,6 +108,40 @@ def verify_trials():
         "wrong selection",
     )
     return selected
+
+
+def verify_inputs(frozen, selected):
+    tuning = load(ROOT / "tune.json")
+    require(
+        frozen["selection"] == selected and tuning["kind"] == "tune" and frozen["kind"] == "final",
+        "wrong measured build",
+    )
+    for k in ("cpu", "kernel", "tools", "sources"):
+        require(tuning[k] == frozen[k], f"changed {k}")
+    for region in REGION_NAMES:
+        a = tuning["regions"][region]
+        b = frozen["regions"][region]
+        require(
+            a["files"] == b["files"] and a["indexes"][selected] == b["indexes"][selected],
+            "changed inputs or candidate",
+        )
+        path = ROOT / "reference" / region
+        check_files(path, ["raw.json"])
+        reference = load(path / "raw.json")
+        rows = reference["rows"]
+        require(
+            len(rows) == 128
+            and all(len(row) == 4 and min(row[1:]) > 0 for row in rows)
+            and min(reference[k] for k in ("clockNs", "buildNs", "packNs")) > 0,
+            "reference timing",
+        )
+        import hashlib
+
+        require(
+            hashlib.sha256(b"".join(struct.pack("<Q", row[0]) for row in rows)).hexdigest()
+            == b["files"]["sampleCosts"],
+            "reference answer mismatch",
+        )
 
 
 def replay_region(frozen, region):
@@ -164,7 +211,7 @@ if __name__ == "__main__":
         print("Reproduced tuning selection", selected)
     else:
         frozen = load(ROOT / "final.json")
-        require(frozen["selection"] == selected, "wrong measured build")
+        verify_inputs(frozen, selected)
         for region in REGION_NAMES:
             for row in report(region, replay_region(frozen, region)):
                 print(json.dumps(row))

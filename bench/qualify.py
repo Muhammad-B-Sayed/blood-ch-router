@@ -42,6 +42,10 @@ ORDERS = {
     "NY": "daea64e1e1c614e5f6aa63c5e12fcff8ab757eedd55a9cb175a0fe9e50784853",
     "BAY": "4d087a8e97e57140a51af9f2630d21bb94f93cb61a316e15f45f5c4d6d366c05",
 }
+SHARED_ORDER = {
+    "NY": "8af46fe676faf83e16a08e8f7a698b93a1bd1a2605580d9edf6404d40126fb8c",
+    "BAY": "4fbed85df5f4368a8ef414a60db8c6ad56f6f084a43b13d4db40c4c53ce43e44",
+}
 SPEC = Path("docs/PACKED_VERIFICATION.md").read_text()
 
 
@@ -132,6 +136,8 @@ def fixture():
 def expected(region, group):
     if region == "tiny":
         return digest(BUILD / "tiny" / "expected.bin")
+    if region == "directed":
+        region = "Synthetic NY"
     line = next(x for x in SPEC.splitlines() if x.startswith(f"| {region} {group} |"))
     return line.split("`")[1]
 
@@ -152,6 +158,8 @@ def artifacts(engine, profile):
 def validate(region, engine, profile="qualify"):
     root = BUILD / "tiny" if region == "tiny" else REGIONS / region
     groups = ["test"] if region == "tiny" else ["final", "rank", "warm", "tune"]
+    if region == "directed":
+        groups = ["final"]
     folder = BUILD / profile / region / engine
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / "index"
@@ -215,8 +223,24 @@ def validate(region, engine, profile="qualify"):
     print(region, engine, info["arcs"], info["index"], info["checks"], flush=True)
 
 
+def shared_order(region):
+    root = BUILD / "tiny" if region == "tiny" else REGIONS / region
+    target = root / "common.bin"
+    candidate = root / "common.tmp"
+    candidate.unlink(missing_ok=True)
+    subprocess.run(
+        [*program("kit", "qualify"), root, "kit", candidate, "order"], env=env("kit"), check=True
+    )
+    if region != "tiny" and digest(candidate) != SHARED_ORDER[region]:
+        raise ValueError(f"unexpected common order for {region}")
+    candidate.replace(target)
+
+
 if __name__ == "__main__":
     region = sys.argv[1]
+    if sys.argv[2:] == ["--order"]:
+        shared_order(region)
+        sys.exit(0)
     profile = os.getenv("BENCH_BUILD", "qualify")
     engines = sys.argv[2:] or ENGINES + (VARIANTS + ["hub"] if profile == "release" else [])
     if region == "tiny":
@@ -225,6 +249,7 @@ if __name__ == "__main__":
         subprocess.run(
             [str(BUILD / "native-qualify"), str(BUILD / "tiny"), "order", "-", "check"], check=True
         )
+        shared_order("tiny")
     else:
         from freeze import inputs
 
